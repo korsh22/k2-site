@@ -1676,9 +1676,3 @@ a.cart__name:hover{color:var(--red)}
 .shopget__bar .btn{margin-left:auto}
 @media (max-width:1040px){.shopget{grid-template-columns:1fr}.shopget__i{min-height:0}.shopget__i:not(:last-child)::after{top:auto;bottom:calc(var(--g) * -1);left:56px;right:auto;width:2px;height:var(--g)}}
 @media (max-width:767px){.shopget__i,.shopget__bar{padding:20px}.shopget__n{font-size:44px}.shopget__bar .btn{margin-left:0;width:100%;justify-content:center}}
-/* Корзина и «Спасибо»: шапка вдвое ниже, чтобы таблица заказа была видна сразу */
-.page--korzina .blog-head,.page--spasibo .blog-head{padding:calc(var(--sec) * .45) 0 calc(var(--sec) * .4)}
-.page--korzina .blog-head__t,.page--spasibo .blog-head__t{font-size:var(--t-h2);line-height:var(--l-h2)}
-.page--korzina .blog-head .crumbs,.page--spasibo .blog-head .crumbs{margin-bottom:12px}
-.page--korzina .blog-head__l,.page--spasibo .blog-head__l{margin-top:8px;font-size:var(--t-body);line-height:var(--l-body)}
-.page--korzina .blog-head + .sec,.page--spasibo .blog-head + .sec{padding-top:calc(var(--sec) * .45)}

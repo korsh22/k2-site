@@ -371,3 +371,11 @@ a.art__main-tag:hover{background:var(--white);color:var(--graphite)}
 .bmore[hidden]{display:none}
 .bmore__n{color:var(--grey-600);font-size:var(--t-small)}
 @media (max-width:767px){.bmore .btn{width:100%}}
+/* Шапка внутренних страниц (заголовок + крошки) — компактная по всему сайту: вдвое ниже, контент виден сразу */
+.blog-head{padding:calc(var(--sec) * .45) 0 calc(var(--sec) * .4)}
+.blog-head .blog-head__t{font-size:var(--t-h2);line-height:var(--l-h2)}
+.blog-head .crumbs{margin-bottom:12px}
+.blog-head .blog-head__l{margin-top:8px;font-size:var(--t-body);line-height:var(--l-body)}
+.blog-head .chips{margin-top:20px}
+.blog-head + .sec{padding-top:calc(var(--sec) * .45)}
+@media (max-width:359px){.blog-head h1.blog-head__t{font-size:23px;line-height:29px}}
