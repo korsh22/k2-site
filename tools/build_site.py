@@ -164,8 +164,21 @@ def steps(items):
     return '<ol class="lp-steps">%s</ol>' % ''.join('<li class="reveal"><span class="lp-steps__top"><span class="lp-steps__n">%02d</span>%s</span><b>%s</b><p>%s</p></li>' % (
         i + 1, '<span class="lp-steps__ic">%s</span>' % CARD_ICO[t] if t in CARD_ICO else '', t, d) for i, (t, d) in enumerate(items))
 
-def plist(rows):
-    # строка: (название, пояснение, цена[, ссылка на услугу]); нет ссылки — нет и «Подробнее»
+def plist(rows, cols=None):
+    """Строка: (название, пояснение, цена[, ссылка на услугу]); нет ссылки — нет и «Подробнее».
+    cols — названия столбцов, например ['Посещение', 'Цена', 'Льготная']: тогда цена в строке — кортеж цен по столбцам ('600 ₽', '500 ₽'),
+    над строками — строка с названиями столбцов, на телефоне каждая цена подписана названием своего столбца."""
+    if cols:
+        n = len(cols) - 1
+        head = '<div class="prow prow--head" aria-hidden="true"><span>%s</span>%s</div>' % (cols[0], ''.join('<span>%s</span>' % c for c in cols[1:]))
+        def crow(r):
+            vals = r[2] if isinstance(r[2], (tuple, list)) else (r[2],)
+            vals = list(vals) + ['—'] * (n - len(vals))
+            go = '<a class="prow__go prow__go--s" href="%s">Подробнее%s</a>' % (r[3], ARROW) if len(r) > 3 and r[3] else ''
+            return ('<div class="prow"><div class="prow__info"><p class="prow__n">%s</p>%s%s</div>%s</div>' % (
+                r[0], '<p class="prow__d">%s</p>' % r[1] if r[1] else '', go,
+                ''.join('<p class="prow__v" data-l="%s"><span class="sr">%s: </span>%s</p>' % (c, c, v) for c, v in zip(cols[1:], vals))))
+        return '<div class="plist plist--cols reveal" style="--n:%d">%s%s</div>' % (n, head, ''.join(crow(r) for r in rows))
     def row(r):
         go = '<a class="prow__go" href="%s">Подробнее%s</a>' % (r[3], ARROW) if len(r) > 3 and r[3] else ''
         return '<div class="prow%s"><p class="prow__n">%s</p><p class="prow__d">%s</p>%s<p class="prow__v">%s</p></div>' % (' prow--link' if go else '', r[0], r[1], go, r[2])
@@ -761,19 +774,29 @@ page('deti-pervyj-raz.html', 'Детская пробная тренировка
 GROUPS = [('probnye', 'Пробные тренировки', [('Пробная тренировка в группе', '60 минут, группа до 8 человек, снаряжение включено', '1 500 ₽', 'pervyj-raz.html#formats'),
                                              ('Персональная пробная тренировка', '60 минут, для 1–3 участников, цена за человека', '2 500 ₽', 'pervyj-raz.html#formats'),
                                              ('Детская пробная тренировка', 'Для детей от 5 лет', '1 200 ₽', 'deti-pervyj-raz.html')]),
-          ('razovye', 'Разовые посещения', [('Разовое посещение', 'Самостоятельно, боулдеринг и трудность', '900 ₽', 'samostoyatelno.html'), ('Разовое посещение в выходные', 'Суббота, воскресенье и праздники', '1 100 ₽')]),
-          ('abonementy', 'Абонементы', [('Абонемент на месяц', 'Безлимит самостоятельных посещений', '6 500 ₽', 'samostoyatelno.html#prices'), ('Абонемент на 8 посещений', 'Самостоятельные посещения, 2 месяца', '5 600 ₽', 'samostoyatelno.html#prices'),
-                                         ('Абонемент в школу', '8 групповых тренировок', '9 600 ₽', 'shkola.html')]),
+          ('razovye', 'Разовые посещения', [('Вход до&nbsp;10:00', 'Самостоятельно, боулдеринг и&nbsp;трудность', ('600 ₽', '500 ₽'), 'samostoyatelno.html'),
+                                            ('Вход до&nbsp;16:00', 'Самостоятельно, боулдеринг и&nbsp;трудность', ('800 ₽', '700 ₽')),
+                                            ('Вход после 16:00', 'Самостоятельно, боулдеринг и&nbsp;трудность', ('1 400 ₽', '1 200 ₽'))]),
+          ('abonementy', 'Абонементы', [('10 посещений', 'Действует 1 год', ('12 600 ₽', '10 800 ₽'), 'samostoyatelno.html#prices'), ('10 посещений до&nbsp;16:00', 'Действует 1 год', ('7 200 ₽', '6 300 ₽')),
+                                         ('20 посещений', 'Действует 1 год', ('23 800 ₽', '20 400 ₽')), ('30 посещений', 'Действует 1 год', ('33 600 ₽', '28 800 ₽')),
+                                         ('Безлимит на&nbsp;1 месяц', 'Без ограничения посещений', ('11 950 ₽', '10 250 ₽')), ('Безлимит на&nbsp;6 месяцев', 'Без ограничения посещений', ('49 000 ₽', '42 000 ₽')),
+                                         ('Безлимит на&nbsp;1 год', 'Без ограничения посещений', ('81 200 ₽', '69 600 ₽'))]),
           ('trener', 'Тренировки с тренером', [('Индивидуальная тренировка', 'С тренером, 60 минут', '3 500 ₽', 'individualnye.html'), ('Базовый курс', '3–5 тренировок', 'от 6 900 ₽', 'bazovye-kursy.html')]),
           ('deti', 'Для детей', [('Детская секция', 'Абонемент на 8 занятий в месяц', 'от 7 200 ₽', 'detskaya-sekciya.html'), ('Взрослый + ребёнок', 'Пробная тренировка', '2 700 ₽', 'deti-pervyj-raz.html#family')]),
           ('prokat', 'Прокат и услуги', [('Прокат снаряжения', 'Скальники, страховочная система', '400 ₽'), ('Аренда полотенца', '', '200 ₽'),
                                          ('Подарочный сертификат', 'На пробную тренировку', 'от 1 500 ₽', 'sertifikaty.html')])]
+# Подзаголовок под названием группы и названия столбцов (если у строки несколько цен). Группа без записи — как раньше: одна цена справа.
+LGOTA = 'Льготная цена&nbsp;— для пенсионеров, студентов и&nbsp;мастеров спорта по&nbsp;скалолазанию (при предъявлении документа).'
+GMETA = {'razovye': dict(sub='Самостоятельное лазание без тренера, в&nbsp;будни и&nbsp;выходные одинаково. ' + LGOTA, cols=['Посещение', 'Цена', 'Льготная']),
+         'abonementy': dict(sub='Абонементы на&nbsp;самостоятельные посещения. ' + LGOTA, cols=['Абонемент', 'Цена', 'Льготная'])}
 SHORT = {'probnye': 'Пробные', 'razovye': 'Разовые', 'abonementy': 'Абонементы', 'trener': 'С тренером', 'deti': 'Детям', 'prokat': 'Прокат'}
 chips = ''.join('<a class="chip" href="#%s"><span class="pnav__l">%s</span><span class="pnav__s">%s</span></a>' % (g, t, SHORT[g]) for g, t, _ in GROUPS) + '<a class="chip" href="pakety.html">Пакеты</a>'
 body = head([('Цены', '')], 'Цены скалодрома К2', 'Все тренировки, абонементы и прокат на одной странице. Пакеты — отдельно, там выгоднее.')
 body += '<div class="pnav-wrap"><nav class="pnav" aria-label="Разделы цен"><div class="wrap chips chips--dark pnav__in">%s</div></nav>' % chips
 body += sec('<div class="prices__grid"><div class="prices__main">' + ''.join(
-    '<div class="pgroup" id="%s"><h2 class="d h3 pgroup__t reveal">%s</h2>%s</div>' % (g, t, plist(rows)) for g, t, rows in GROUPS) +
+    '<div class="pgroup" id="%s"><h2 class="d h3 pgroup__t reveal">%s</h2>%s%s</div>' % (
+        g, t, '<p class="pgroup__s reveal">%s</p>' % GMETA[g]['sub'] if GMETA.get(g, {}).get('sub') else '',
+        plist(rows, GMETA.get(g, {}).get('cols'))) for g, t, rows in GROUPS) +
     '</div><aside class="prices__aside"><div class="pdf reveal"><span class="pdf__ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><i>PDF</i></span>'
     '<b>Полный прайс</b><p>Все тренировки, абонементы, пакеты и прокат — одним файлом</p><a class="btn btn--sec" href="assets/docs/k2-ceny.pdf" download>' + ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>') + 'Скачать PDF</a></div>'
     '<div class="note reveal"><b>Пакеты тренировок</b><p>Готовые программы под задачу — выгоднее разовых занятий.</p>' + link_btn('Смотреть пакеты', 'pakety.html', 'btn btn--light') + '</div>'
@@ -1764,7 +1787,12 @@ import subprocess, tempfile, pathlib
 CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 LOGO = re.search(r'<svg viewBox="19 24 698 322" aria-hidden="true">.*?</svg>', MAIN, re.S).group(0)
 fonts = pathlib.Path(ROOT, 'assets', 'fonts').as_uri()
-rows = ''.join('<h2>%s</h2><table>%s</table>' % (t, ''.join('<tr><td><b>%s</b><small>%s</small></td><td class="v">%s</td></tr>' % r[:3] for r in rs)) for _, t, rs in GROUPS)
+def _pdf_v(g, v):
+    if not isinstance(v, (tuple, list)): return v
+    cols = GMETA.get(g, {}).get('cols', [''] * (len(v) + 1))[1:]
+    return '<br>'.join('%s%s' % ('<small>%s</small> ' % c if c else '', x) for c, x in zip(cols, v))
+rows = ''.join('<h2>%s</h2>%s<table>%s</table>' % (t, '<p class="sub">%s</p>' % GMETA[g]['sub'] if GMETA.get(g, {}).get('sub') else '',
+               ''.join('<tr><td><b>%s</b><small>%s</small></td><td class="v">%s</td></tr>' % (r[0], r[1], _pdf_v(g, r[2])) for r in rs)) for g, t, rs in GROUPS)
 sheet = '''<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>
 @font-face{font-family:U;src:url("%(F)s/Unbounded.woff2")}@font-face{font-family:O;src:url("%(F)s/Onest.woff2")}
 @page{size:A4;margin:16mm 16mm 18mm}
@@ -1772,7 +1800,7 @@ body{font:11pt/1.45 O,sans-serif;color:#2D2D2D;margin:0}
 header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #D9493E;padding-bottom:10px;margin-bottom:8px}
 header svg{width:70px;fill:#2D2D2D}header p{margin:0;text-align:right;font-size:9pt;color:#6b6b6b}
 h1{font:700 20pt/1.2 U,sans-serif;margin:18px 0 4px}h2{font:700 12pt/1.3 U,sans-serif;margin:20px 0 6px;color:#D9493E;break-after:avoid}
-table{width:100%%;border-collapse:collapse;break-inside:avoid}td{padding:7px 0;border-bottom:1px solid #e4e1dc;vertical-align:top}
+.sub{margin:0 0 6px;font-size:9pt;color:#6b6b6b}td.v small{font-size:8pt;color:#6b6b6b}table{width:100%%;border-collapse:collapse;break-inside:avoid}td{padding:7px 0;border-bottom:1px solid #e4e1dc;vertical-align:top}
 td small{display:block;color:#6b6b6b;font-size:9pt}td.v{text-align:right;white-space:nowrap;font-weight:600;padding-left:16px}
 footer{margin-top:24px;font-size:9pt;color:#6b6b6b}
 </style></head><body><header>%(LOGO)s<p>Скалодром К2 · [Адрес], м. Площадь Ленина<br>+7 (812) 000-00-00 · [почта]</p></header>

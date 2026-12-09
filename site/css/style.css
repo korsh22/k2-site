@@ -1249,3 +1249,22 @@ html.is-en body{top:0!important;position:static!important}
 .zone--ic .zone__ic{top:auto;bottom:52px;width:52px;height:52px;border-radius:16px}
 .zone--ic .zone__ic .ico{width:30px;height:30px}
 @media (max-width:767px){.zone{width:48vw;max-width:190px}.zones{-webkit-mask-image:none;mask-image:none}}
+
+/* ---------- Прайс: подзаголовок группы и таблица со столбцами (несколько цен в строке) ---------- */
+.pgroup__s{margin:-6px 0 16px;max-width:760px;color:var(--stone-600);font-size:var(--t-small);line-height:var(--l-small)}
+.plist--cols .prow{grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(110px,max-content));align-items:center;column-gap:clamp(16px,3vw,40px)}
+.plist--cols .prow__info{min-width:0}
+.plist--cols .prow__v{grid-row:auto;grid-column:auto;text-align:right}
+.plist--cols .prow:hover .prow__v{transform:none}
+.plist--cols .prow__v + .prow__v{color:var(--stone-600)}
+.prow--head{padding-top:8px;padding-bottom:12px;color:var(--grey-600);font-size:var(--t-caption);line-height:var(--l-caption);text-transform:uppercase;letter-spacing:.06em}
+.prow--head:hover{background:none;border-bottom-color:var(--stone-300)}
+.prow--head span:not(:first-child){text-align:right}
+.prow__go--s{display:inline-flex;margin-top:10px;min-height:32px;padding:0 12px;font-size:var(--t-caption)}
+@media (max-width:767px){
+  .plist--cols .prow{grid-template-columns:repeat(var(--n),minmax(0,1fr));row-gap:10px}
+  .plist--cols .prow__info{grid-column:1/-1}
+  .plist--cols .prow__v{text-align:left;font-size:18px;line-height:24px}
+  .plist--cols .prow__v::before{content:attr(data-l);display:block;margin-bottom:2px;color:var(--grey-600);font:600 var(--t-caption)/var(--l-caption) var(--font-text);text-transform:uppercase;letter-spacing:.06em}
+  .prow--head{display:none}
+}
