@@ -1676,3 +1676,10 @@ a.cart__name:hover{color:var(--red)}
 .shopget__bar .btn{margin-left:auto}
 @media (max-width:1040px){.shopget{grid-template-columns:1fr}.shopget__i{min-height:0}.shopget__i:not(:last-child)::after{top:auto;bottom:calc(var(--g) * -1);left:56px;right:auto;width:2px;height:var(--g)}}
 @media (max-width:767px){.shopget__i,.shopget__bar{padding:20px}.shopget__n{font-size:44px}.shopget__bar .btn{margin-left:0;width:100%;justify-content:center}}
+
+/* Калькулятор пробной: «Кто проводит» — три варианта; недоступный формат приглушён */
+.book__types--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.book__type.is-off{cursor:not-allowed;opacity:.45}
+.book__lvl-note{margin-top:8px}
+.book__lvl-note[hidden]{display:none}
+@media (max-width:420px){.book__types--3 .book__type b{font-size:14px;line-height:18px}.book__types--3 .book__type small{font-size:12px}}

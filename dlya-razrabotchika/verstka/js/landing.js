@@ -171,20 +171,39 @@
     if (again) again.addEventListener('click', function () { resetForm(form); $('[name="name"]', form).focus(); });
   });
 
-  /* ---------- ЕДИНАЯ форма бронирования с калькулятором ----------
-     Цены — data-атрибуты у #book (из прайса): data-price-group, data-price-group-kid, data-price-personal, data-price-personal-kid.
-     Пусто — показываем [____] ₽. Оплата: после проверки — переход в банк (подключит разработчик). */
+  /* ---------- ЕДИНАЯ форма бронирования пробной тренировки с калькулятором ----------
+     Цены — JSON в data-prices у #book (из прайса): уровень → {name, group (за участника), personal (за 1 участника), extra (доплата за каждого следующего)}.
+     group: null — у этого уровня нет групповых (инструктор — только персонально).
+     Персонально: personal + extra × (участников − 1), до 3 участников. В группе: group × участников, до 8.
+     После выбора — позиция уходит в корзину; оплата — в корзине (переход в банк подключит разработчик). */
   var book = $('#book');
   if (book && book.showModal) {
     var bForm = $('form', book);
-    var LIMIT = { group: { min: 1, max: 8, t: 'В\u00a0группе\u00a0— до\u00a08\u00a0человек' }, personal: { min: 1, max: 3, t: 'Персонально\u00a0— от\u00a01 до\u00a03\u00a0участников' } };
+    var LIMIT = { group: { min: 1, max: 8, t: 'В группе — до 8 человек' }, personal: { min: 1, max: 3, t: 'Персонально — от 1 до 3 участников' } };
+    var PR = {}; try { PR = JSON.parse(book.dataset.prices || '{}'); } catch (e) { PR = {}; }
     var cnt = { adults: 1, kids: 0 };
-    var price = function (k) { var v = book.dataset[k]; return v ? +v : null; };
-    var rub = function (n) { return n === null ? '[____]&nbsp;₽' : n.toLocaleString('ru-RU') + '&nbsp;₽'; };
+    var rub = function (n) { return n == null ? '[____]&nbsp;₽' : n.toLocaleString('ru-RU') + '&nbsp;₽'; };
     var type = function () { return $('[name="type"]:checked', bForm).value; };
+    var level = function () { var l = $('[name="level"]:checked', bForm); return l ? l.value : 'trainer'; };
+    var plural = function (n, a, b, c) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
+    var calc = function () {  // { sum, rows } для текущего выбора
+      var t = type(), P = PR[level()] || {}, n = cnt.adults + cnt.kids, rows = [], sum = null;
+      if (t === 'group') {
+        if (P.group != null) { sum = P.group * n; rows.push(['В группе · ' + (P.name || '') + ' · ' + n + ' ' + plural(n, 'участник', 'участника', 'участников') + ' × ' + rub(P.group), rub(sum)]); }
+      } else if (P.personal != null) {
+        sum = P.personal; rows.push(['Персонально · ' + (P.name || '') + ' · 1 участник', rub(P.personal)]);
+        if (n > 1) { sum += (P.extra || 0) * (n - 1); rows.push(['Доплата за ' + (n === 2 ? '2-го участника' : '2-го и 3-го участника'), rub((P.extra || 0) * (n - 1))]); }
+      }
+      return { sum: sum, rows: rows, n: n, P: P, t: t };
+    };
     var recalc = function () {
+      var lv = level(), P = PR[lv] || {};
+      // у уровня без групповых — только персонально
+      var gIn = $('[name="type"][value="group"]', bForm), noGroup = P.group == null;
+      gIn.disabled = noGroup; gIn.closest('.book__type').classList.toggle('is-off', noGroup);
+      if (noGroup && gIn.checked) $('[name="type"][value="personal"]', bForm).checked = true;
+      var note = $('.book__lvl-note', bForm); if (note) note.hidden = !noGroup;
       var t = type(), L = LIMIT[t], total = cnt.adults + cnt.kids;
-      // держим участников в пределах формата
       while (total > L.max) { if (cnt.kids > 0) cnt.kids--; else cnt.adults--; total = cnt.adults + cnt.kids; }
       if (total < L.min) { cnt.adults = L.min; total = cnt.adults + cnt.kids; }
       $$('.book__count', bForm).forEach(function (row) {
@@ -193,26 +212,26 @@
         $('[data-d="-1"]', row).disabled = k === 'adults' ? (v <= 0 || total <= L.min) : v <= 0;
         $('[data-d="1"]', row).disabled = total >= L.max;
       });
-      $('.book__limit', bForm).textContent = L.t + (cnt.kids ? ' · для\u00a0детей\u00a0— детская пробная тренировка с\u00a0тренером' : '');
-      var pA = price(t === 'group' ? 'priceGroup' : 'pricePersonal'), pK = price(t === 'group' ? 'priceGroupKid' : 'pricePersonalKid');
-      var rows = '', sum = 0, known = true;
-      var label = t === 'group' ? 'Пробная в\u00a0группе' : 'Персональная пробная';
-      if (cnt.adults) { rows += '<div><span>' + label + ' · взрослые × ' + cnt.adults + '</span><span>' + (pA === null ? '[____]&nbsp;₽' : rub(pA * cnt.adults)) + '</span></div>'; if (pA === null) known = false; else sum += pA * cnt.adults; }
-      if (cnt.kids) { rows += '<div><span>' + label + ' · дети × ' + cnt.kids + '</span><span>' + (pK === null ? '[____]&nbsp;₽' : rub(pK * cnt.kids)) + '</span></div>'; if (pK === null) known = false; else sum += pK * cnt.kids; }
-      $('.book__rows', bForm).innerHTML = rows;
-      $('.book__total-v', bForm).innerHTML = known ? rub(sum) : '[____]&nbsp;₽';
+      $('.book__limit', bForm).textContent = L.t;
+      // цена «от» у каждого уровня — для выбранного формата
+      $$('[name="level"]', bForm).forEach(function (r) {
+        var p = PR[r.value] || {}, v = t === 'group' ? p.group : p.personal, s = $('small', r.closest('.book__type'));
+        if (s) s.innerHTML = t === 'group' && v == null ? 'только персонально' : 'от ' + rub(v);
+      });
+      var C = calc();
+      $('.book__rows', bForm).innerHTML = C.rows.map(function (r) { return '<div><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('');
+      $('.book__total-v', bForm).innerHTML = rub(C.sum);
     };
     $$('.step__b', bForm).forEach(function (b) {
       b.addEventListener('click', function () { var k = b.closest('.book__count').dataset.k; cnt[k] = Math.max(0, cnt[k] + +b.dataset.d); recalc(); });
     });
-    $$('[name="type"]', bForm).forEach(function (r) { r.addEventListener('change', recalc); });
+    $$('[name="type"], [name="level"]', bForm).forEach(function (r) { r.addEventListener('change', recalc); });
     var dateIn = $('[name="date"]', bForm);
     if (dateIn) dateIn.min = new Date().toISOString().slice(0, 10);
     var B = setupDialog(book, function () { if (bForm.classList.contains('is-sent')) { resetForm(bForm); cnt = { adults: 1, kids: 0 }; recalc(); } });
     $$('.js-book').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (b.dataset.bookType) { var r = $('[name="type"][value="' + b.dataset.bookType + '"]', bForm); if (r) r.checked = true; }
-        // сколько взрослых и детей сразу: data-book-adults / data-book-kids (детская и семейная пробная)
+        if (b.dataset.bookType) { var r = $('[name="type"][value="' + b.dataset.bookType + '"]', bForm); if (r && !r.disabled) r.checked = true; }
         if (b.dataset.bookAdults || b.dataset.bookKids) cnt = { adults: +(b.dataset.bookAdults || 0), kids: +(b.dataset.bookKids || 0) };
         recalc(); B.open();
       });
@@ -220,16 +239,15 @@
     $$('.js-book-close', book).forEach(function (b) { b.addEventListener('click', B.close); });
     bForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      // Пробная тренировка → корзина: взрослые и дети — отдельными строками (у них разная цена); контакты и оплата — в корзине
       if (!window.K2Cart) return;
-      var t = type(), fmt = t === 'group' ? 'В\u00a0группе' : 'Персонально';
+      var C = calc(); if (C.sum == null) return;
       var dv = $('[name="date"]', bForm).value, tv = $('[name="time"]', bForm).value;
-      var params = ['Формат: ' + fmt, 'Дата: ' + (dv ? dv.split('-').reverse().join('.') : 'подберём с\u00a0администратором'), 'Время: ' + (tv || 'любое')];
-      var name = t === 'group' ? 'Пробная тренировка в\u00a0группе' : 'Персональная пробная тренировка';
+      var who = [cnt.adults ? 'взрослых: ' + cnt.adults : '', cnt.kids ? 'детей: ' + cnt.kids : ''].filter(Boolean).join(', ');
+      var params = ['Формат: ' + (C.t === 'group' ? 'в группе' : 'персонально'), 'Проводит: ' + (C.P.name || ''), 'Участники: ' + who,
+                    'Дата: ' + (dv ? dv.split('-').reverse().join('.') : 'подберём с администратором'), 'Время: ' + (tv || 'любое')];
       var page = location.pathname.split('/').pop() || 'pervyj-raz.html';
-      var pA = price(t === 'group' ? 'priceGroup' : 'pricePersonal'), pK = price(t === 'group' ? 'priceGroupKid' : 'pricePersonalKid');
-      if (cnt.adults) K2Cart.add({ id: 'trial-' + t, kind: 'training', name: name, img: 'k2-first-3.jpg', url: page, params: params.concat('Взрослые'), unit: 'за участника', price: pA || 0, max: LIMIT[t].max }, cnt.adults);
-      if (cnt.kids) K2Cart.add({ id: 'trial-' + t + '-kid', kind: 'training', name: name + ' (ребёнок)', img: 'k2-10.jpg', url: page, params: params.concat('Дети 5–16 лет'), unit: 'за ребёнка', price: pK || 0, max: LIMIT[t].max }, cnt.kids);
+      if (C.t === 'group') K2Cart.add({ id: 'trial-group-' + level(), kind: 'training', name: 'Пробная тренировка в группе', img: 'k2-first-3.jpg', url: page, params: params, unit: 'за участника', price: C.P.group, max: LIMIT.group.max }, C.n);
+      else K2Cart.add({ id: 'trial-personal-' + level() + '-' + C.n, kind: 'training', name: 'Персональная пробная тренировка', img: 'k2-first-3.jpg', url: page, params: params, unit: 'за тренировку', price: C.sum, max: 3 }, 1);
       B.close();
       window.location.href = 'korzina.html';
     });

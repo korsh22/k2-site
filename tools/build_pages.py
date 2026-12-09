@@ -25,11 +25,12 @@ I_TOWEL = ico('<path d="M6 3h12v14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"/><path d="M6 
 ARROW = '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
 # Цены — ПРИМЕРНЫЕ (рыба для вида), реальные даст скалодром
 def rub(v): return '{:,}'.format(v).replace(',', '&nbsp;') + '&nbsp;₽'
-def price(v, old):
-    return ('<span class="price" data-price="%d" data-price-old="%d"><s class="price__old"><span class="sr">Старая цена: </span>от&nbsp;%s</s>'
-            '<b class="price__new"><span class="sr">Цена: </span>от&nbsp;%s</b></span>') % (v, old, rub(old), rub(v))
-PRICE = price(1500, 1900)          # пробная в группе
-PRICE_PERSONAL = price(2500, 3000)  # персональная пробная, за человека
+def price(v, old=None):
+    o = '<s class="price__old"><span class="sr">Старая цена: </span>от&nbsp;%s</s>' % rub(old) if old else ''
+    return ('<span class="price" data-price="%d" data-price-old="%s">%s'
+            '<b class="price__new"><span class="sr">Цена: </span>от&nbsp;%s</b></span>') % (v, old or '', o, rub(v))
+PRICE = price(1800)                # пробная в группе — от цены тренера (у инструктора групповых нет)
+PRICE_PERSONAL = price(4500)       # персональная пробная — от цены инструктора, за 1 участника (+ доплата за 2-го и 3-го)
 
 def li(items): return ''.join('<li>%s%s</li>' % (CHECK, x) for x in items)
 
@@ -330,7 +331,7 @@ body = body % {
     'SUBNAV': ''.join('<a href="#%s" style="--i:%d">%s<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>' % (h, i, t) for i, (h, t) in enumerate(SUBNAV)),
     'AFTER': FIN,
     'F1': li(['60 минут', 'группа до 8 человек', 'для взрослых новичков', 'работа тренера', 'необходимое снаряжение', 'вход на скалодром']),
-    'F2': li(['60 минут', 'для 1–3 участников', 'индивидуальный темп', 'работа тренера', 'необходимое снаряжение', 'вход на скалодром [подтвердить включение]']),
+    'F2': li(['90 минут', 'для 1–3 участников', 'индивидуальный темп', 'работа тренера', 'необходимое снаряжение', 'вход на скалодром']),
     'PRICE': PRICE,
     'PRICE2': PRICE_PERSONAL,
     'COACHES': ''.join(coach(c, i) for i, c in enumerate(COACHES)),
@@ -339,18 +340,27 @@ body = body % {
 }
 
 BOOK = '''<!-- ЕДИНАЯ форма бронирования с калькулятором. Цены — data-атрибуты (в MODX из прайса), оплата — переход в банк (подключит разработчик) -->
-<dialog class="modal book" id="book" aria-labelledby="book-t" data-price-group="1500" data-price-group-kid="1200" data-price-personal="2500" data-price-personal-kid="2000">
+<dialog class="modal book" id="book" aria-labelledby="book-t" data-prices="{&quot;instructor&quot;: {&quot;name&quot;: &quot;Инструктор&quot;, &quot;group&quot;: null, &quot;personal&quot;: 4500, &quot;extra&quot;: 2500}, &quot;trainer&quot;: {&quot;name&quot;: &quot;Тренер&quot;, &quot;group&quot;: 1800, &quot;personal&quot;: 5000, &quot;extra&quot;: 2500}, &quot;pro&quot;: {&quot;name&quot;: &quot;Тренер PRO&quot;, &quot;group&quot;: 2300, &quot;personal&quot;: 5500, &quot;extra&quot;: 2800}}">
   <div class="modal__card book__card">
     <form class="cform cform--modal book__form" novalidate>
       <button class="modal__x js-book-close" type="button" aria-label="Закрыть"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="cform__body">
-        <div class="cform__top"><h3 class="cform__t" id="book-t">Запись на&nbsp;пробную тренировку</h3><p class="cform__s">Выберите формат и&nbsp;участников&nbsp;— стоимость посчитается сразу</p></div>
+        <div class="cform__top"><h3 class="cform__t" id="book-t">Запись на&nbsp;пробную тренировку</h3><p class="cform__s">Выберите формат, кто проводит и&nbsp;участников&nbsp;— стоимость посчитается сразу</p></div>
         <fieldset class="cform__set">
           <legend>Формат</legend>
           <div class="book__types">
             <label class="book__type"><input type="radio" name="type" value="group" checked><span><b>В группе</b><small>до 8 человек</small></span></label>
             <label class="book__type"><input type="radio" name="type" value="personal"><span><b>Персонально</b><small>1–3 участника</small></span></label>
           </div>
+        </fieldset>
+        <fieldset class="cform__set">
+          <legend>Кто проводит</legend>
+          <div class="book__types book__types--3">
+            <label class="book__type"><input type="radio" name="level" value="instructor"><span><b>Инструктор</b><small></small></span></label>
+            <label class="book__type"><input type="radio" name="level" value="trainer" checked><span><b>Тренер</b><small></small></span></label>
+            <label class="book__type"><input type="radio" name="level" value="pro"><span><b>Тренер PRO</b><small></small></span></label>
+          </div>
+          <p class="book__limit book__lvl-note" hidden>У&nbsp;инструктора&nbsp;— только персональные тренировки</p>
         </fieldset>
         <fieldset class="cform__set">
           <legend>Кто придёт</legend>
@@ -362,11 +372,11 @@ BOOK = '''<!-- ЕДИНАЯ форма бронирования с кальку�
         </fieldset>
         <div class="cform__row">
           <div class="field"><input id="b-date" name="date" type="date" placeholder=" "><label for="b-date">Желаемая дата</label></div>
-          <div class="field field--select"><select id="b-time" name="time"><option value="">Любое время</option><option>Утро (8–12)</option><option>День (12–17)</option><option>Вечер (17–23)</option></select><label for="b-time" class="is-up">Удобное время</label></div>
+          <div class="field field--select"><select id="b-time" name="time"><option value="">Любое время</option><option>до 10:00</option><option>до 16:00</option><option>после 16:00</option></select><label for="b-time" class="is-up">Удобное время</label></div>
         </div>
         <div class="book__sum" aria-live="polite">
           <div class="book__rows"></div>
-          <div class="book__total"><span>Итого</span><b class="book__total-v">1&nbsp;500&nbsp;₽</b></div>
+          <div class="book__total"><span>Итого</span><b class="book__total-v">1&nbsp;800&nbsp;₽</b></div>
         </div>
         <button class="btn btn--primary cform__go" type="submit">Добавить в&nbsp;корзину</button>
         <p class="book__note">Контакты и&nbsp;оплата&nbsp;— в&nbsp;корзине. Запись подтвердим звонком или сообщением.</p>
