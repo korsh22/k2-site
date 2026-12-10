@@ -1280,3 +1280,10 @@ html.is-en body{top:0!important;position:static!important}
 .hint__pop::after{content:"";position:absolute;left:50%;top:100%;border:6px solid transparent;border-top-color:var(--graphite);transform:translateX(-50%)}
 .hint:hover .hint__pop,.hint:focus-within .hint__pop{opacity:1;visibility:visible;transform:translate(-50%,0)}
 @media (max-width:767px){.hint__pop{left:0;transform:translate(-8px,4px)}.hint__pop::after{left:14px}.hint:hover .hint__pop,.hint:focus-within .hint__pop{transform:translate(-8px,0)}}
+/* ---------- Прайс: цена со скидкой (старая зачёркнута сверху, новая красная) ---------- */
+.prow__v:has(.psale__new),.prow__alt-v:has(.psale__new){display:flex;flex-direction:column;align-items:flex-end;gap:0}
+.psale__old{font:600 var(--t-small)/var(--l-small) var(--font-text);color:var(--stone-500);text-decoration-thickness:1.5px;text-decoration-color:var(--red)}
+.prow__v .psale__new{color:var(--red)}
+.prow__alt-v .psale__new{color:inherit}
+.prow__alt-v .psale__old{color:var(--stone-400,#b9b4ad)}
+.plist--cols .prow__v:has(.psale__new){align-items:flex-end}

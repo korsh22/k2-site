@@ -166,6 +166,12 @@ def steps(items):
 
 LGOTA_ALT = ('Льготная цена', 'Для пенсионеров, студентов и&nbsp;мастеров спорта по&nbsp;скалолазанию&nbsp;— при предъявлении документа.')
 
+def sale(old, new):
+    """Цена со скидкой для прайса: старая зачёркнута, новая выделена. Можно ставить вместо любой цены в plist, в том числе во вторую строку:
+    ('Безлимит 1 месяц', '...', sale('11 950 ₽', '9 990 ₽')) или ('…', '…', (sale('11 950 ₽', '9 990 ₽'), sale('10 250 ₽', '8 500 ₽'))).
+    В CMS: поле «старая цена»; если оно пустое — выводится обычная цена."""
+    return '<s class="psale__old"><span class="sr">Было: </span>%s</s><span class="psale__new"><span class="sr">Сейчас: </span>%s</span>' % (old, new)
+
 def plist(rows, cols=None, alt=None):
     """Строка: (название, пояснение, цена[, ссылка на услугу]); нет ссылки — нет и «Подробнее».
     cols — названия столбцов, например ['Посещение', 'Цена', 'Льготная']: тогда цена в строке — кортеж цен по столбцам ('600 ₽', '500 ₽'),
@@ -189,8 +195,8 @@ def plist(rows, cols=None, alt=None):
     def row(r):
         go = '<a class="prow__go" href="%s">Подробнее%s</a>' % (r[3], ARROW) if len(r) > 3 and r[3] else ''
         main, extra = (r[2][0], r[2][1]) if isinstance(r[2], (tuple, list)) else (r[2], None)
-        return '<div class="prow%s"><p class="prow__n">%s</p><p class="prow__d">%s</p>%s<p class="prow__v">%s</p>%s</div>' % (
-            ' prow--link' if go else '', r[0], r[1], go, main, alt_line(extra))
+        return '<div class="prow%s%s"><p class="prow__n">%s</p><p class="prow__d">%s</p>%s<p class="prow__v">%s</p>%s</div>' % (
+            ' prow--link' if go else '', ' prow--sale' if 'psale__' in main else '', r[0], r[1], go, main, alt_line(extra))
     return '<div class="plist reveal">%s</div>' % ''.join(row(r) for r in rows)
 
 def faq(items):
