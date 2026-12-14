@@ -1645,6 +1645,23 @@ service_page('shablon-uslugi.html', 'Шаблон услуги — скалод�
     cta=('Готовы попробовать?', 'Оставьте заявку&nbsp;— перезвоним и&nbsp;подберём удобное время.', join_btn('Оставить заявку', 'Запись на&nbsp;услугу', 'trial', 'btn btn--light'), 'оставьте заявку · перезвоним · '),
 ), notes=True)
 
+# ---------- Страница-образец: цены со скидкой (старая / новая). Не в меню и не в поиске, цены придуманы ----------
+def _tpl_sec(tag, inner, id):
+    h = sec(inner, id)
+    return '<!-- ===== %s ===== -->\n' % tag + re.sub(r'(<section\b[^>]*?)>', lambda m: m.group(1) + ' data-tpl style="padding-top:calc(var(--sec) + 40px)"><span class="tpl-note">%s</span>' % tag, h, count=1) + '\n'
+body = head([('Образец: цены со&nbsp;скидкой', '')], 'Образец: цены со&nbsp;скидкой', 'Страница для разработчика. Цены придуманы для примера.')
+body += _tpl_sec('1 · Строка прайса (страница «Цены»)', sechead('Строка прайса') + plist([
+    ('Обычная цена', 'Поле «старая цена» пустое', ('10 000 ₽', '8 000 ₽')),
+    ('Скидка на&nbsp;основную цену', 'Старая цена заполнена только у&nbsp;основной', (sale('10 000 ₽', '9 000 ₽'), '8 000 ₽')),
+    ('Скидка на&nbsp;обе цены', 'Старая цена заполнена у&nbsp;основной и&nbsp;у&nbsp;льготной', (sale('10 000 ₽', '9 000 ₽'), sale('8 000 ₽', '7 000 ₽'))),
+    ('Скидка без льготной цены', 'В&nbsp;строке одна цена', sale('10 000 ₽', '9 000 ₽'))], alt=LGOTA_ALT), 'stroka')
+body += _tpl_sec('2 · Карточка услуги, курса, пакета', sechead('Карточка') + '\n' + offers([
+    offer('Обычная цена', ['поле «старая цена» пустое'], '', price(10000, frm=False) + link_btn('Подробнее', '#kartochka', 'btn btn--primary')),
+    offer('Цена со&nbsp;скидкой', ['старая цена заполнена'], '', price(9000, 10000, frm=False) + link_btn('Подробнее', '#kartochka', 'btn btn--primary'), dark=True)]), 'kartochka')
+page('obrazec-ceny.html', 'Образец: цены со скидкой — скалодром К2', 'Образец для разработчика: старая и новая цена в прайсе и в карточке.', body)
+_p = os.path.join(ROOT, 'obrazec-ceny.html'); _t = io.open(_p, encoding='utf-8').read()
+io.open(_p, 'w', encoding='utf-8').write(_t.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1))
+
 # ======================= МАГАЗИН =======================
 # Каталог (magazin.html) и страницы товаров на шаблоне «Товар» с выбором вариантов. Тексты, цены и картинки — ЗАГЛУШКИ:
 # иллюстрации из tools/shop_art.py (assets/img/shop/) заменить фото товаров. Фильтр по категориям — js/blog.js (как у мероприятий).

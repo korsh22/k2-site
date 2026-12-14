@@ -44,6 +44,7 @@
 | `nochnoe-lazanie.html` | Ночное лазание — мероприятия скалодрома К2 | Мероприятие | [открыть](https://korsh22.github.io/k2-site/nochnoe-lazanie.html) |
 | `novogodnij-detskij-festival.html` | Новогодний детский фестиваль — мероприятия скалодрома К2 | Мероприятие | [открыть](https://korsh22.github.io/k2-site/novogodnij-detskij-festival.html) |
 | `o-skalodrome.html` | О скалодроме К2 — боулдеринг и трудность в центре Петербурга | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/o-skalodrome.html) |
+| `obrazec-ceny.html` | Образец: цены со скидкой — скалодром К2 | Образец «Цены со скидкой» (старая / новая) | [открыть](https://korsh22.github.io/k2-site/obrazec-ceny.html) |
 | `otzyvy.html` | Отзывы о скалодроме К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/otzyvy.html) |
 | `pakety.html` | Пакеты тренировок по скалолазанию — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/pakety.html) |
 | `pervyj-raz.html` | Пробная тренировка по скалолазанию для взрослых новичков — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/pervyj-raz.html) |
