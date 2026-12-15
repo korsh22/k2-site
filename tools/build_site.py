@@ -172,6 +172,41 @@ def sale(old, new):
     В CMS: поле «старая цена»; если оно пустое — выводится обычная цена."""
     return '<s class="psale__old"><span class="sr">Было: </span>%s</s><span class="psale__new"><span class="sr">Сейчас: </span>%s</span>' % (old, new)
 
+# Быстрая покупка прямо из прайса: кнопка «Купить» → окно #buy (js/cart.js). Название строки → (id, тип, название в заказе, подпись цены).
+# Только позиции с точной ценой, которым не нужны дата и тренер; у остальных — «Подробнее».
+# QUICK — какие позиции МОЖНО продавать так; BUY_ON — у каких кнопка включена сейчас (пока тест на одной позиции, по решению клиента).
+# В CMS: у строки прайса галочка «Кнопка „Купить“».
+QUICK = {
+    'Вход до 10:00': ('razovoe-10', 'visit', 'Разовое посещение: вход до 10:00', 'за посещение'),
+    'Вход до 16:00': ('razovoe-16', 'visit', 'Разовое посещение: вход до 16:00', 'за посещение'),
+    'Вход после 16:00': ('razovoe-vecher', 'visit', 'Разовое посещение: вход после 16:00', 'за посещение'),
+    'Безлимит на 1 месяц': ('abonement-1-mes', 'pass', 'Абонемент: безлимит на 1 месяц', 'за абонемент'),
+    'Безлимит на 6 месяцев': ('abonement-6-mes', 'pass', 'Абонемент: безлимит на 6 месяцев', 'за абонемент'),
+    'Безлимит на 1 год': ('abonement-god', 'pass', 'Абонемент: безлимит на 1 год', 'за абонемент'),
+    '10 посещений': ('abonement-10', 'pass', 'Абонемент: 10 посещений', 'за абонемент'),
+    '10 посещений до 16:00': ('abonement-10-do-16', 'pass', 'Абонемент: 10 посещений до 16:00', 'за абонемент'),
+    '20 посещений': ('abonement-20', 'pass', 'Абонемент: 20 посещений', 'за абонемент'),
+    '30 посещений': ('abonement-30', 'pass', 'Абонемент: 30 посещений', 'за абонемент'),
+}
+BUY_ON = {'Безлимит на 1 месяц'}
+
+def _nums(v):
+    """Цена строки прайса → (цена, старая цена или 0); понимает и sale()"""
+    n = [int(re.sub(r'\D', '', x)) for x in re.findall(r'\d[\d\s]*(?=₽)', plain(v))]
+    return (n[1], n[0]) if 'psale__' in v else (n[0], 0)
+
+def buy_btn(r, alt=None):
+    import json, html as _h
+    q = QUICK.get(plain(r[0]))
+    if not q or plain(r[0]) not in BUY_ON: return ''
+    main, extra = (r[2][0], r[2][1]) if isinstance(r[2], (tuple, list)) else (r[2], None)
+    p, o = _nums(main)
+    it = dict(id=q[0], kind=q[1], name=q[2], desc=plain(r[1]), url='ceny.html', unit=q[3], price=p, old=o, max=10)
+    if alt and extra:
+        ap, ao = _nums(extra)
+        it['alt'] = dict(label=plain(alt[0]), note=plain(alt[1]), price=ap, old=ao)
+    return '<button class="prow__buy js-buy" type="button" aria-haspopup="dialog" aria-controls="buy" aria-label="Купить: %s" data-buy="%s">Купить</button>' % (q[2], _h.escape(json.dumps(it, ensure_ascii=False)))
+
 def plist(rows, cols=None, alt=None):
     """Строка: (название, пояснение, цена[, ссылка на услугу]); нет ссылки — нет и «Подробнее».
     cols — названия столбцов, например ['Посещение', 'Цена', 'Льготная']: тогда цена в строке — кортеж цен по столбцам ('600 ₽', '500 ₽'),
@@ -194,6 +229,8 @@ def plist(rows, cols=None, alt=None):
                 '<span class="hint__pop" role="tooltip">%s</span></span></span><span class="prow__alt-v">%s</span></div>') % (alt[0], alt[0].lower(), alt[1], v)
     def row(r):
         go = '<a class="prow__go" href="%s">Подробнее%s</a>' % (r[3], ARROW) if len(r) > 3 and r[3] else ''
+        buy = buy_btn(r, alt)
+        if buy: go = '<div class="prow__btns">%s%s</div>' % (go, buy)
         main, extra = (r[2][0], r[2][1]) if isinstance(r[2], (tuple, list)) else (r[2], None)
         return '<div class="prow%s%s"><p class="prow__n">%s</p><p class="prow__d">%s</p>%s<p class="prow__v">%s</p>%s</div>' % (
             ' prow--link' if go else '', ' prow--sale' if 'psale__' in main else '', r[0], r[1], go, main, alt_line(extra))
@@ -290,6 +327,41 @@ GAL_HALL = [('p-blue.jpg', 'Синяя стена с нависанием'), ('p
 
 # ---------- Страница целиком ----------
 PAGES = []
+# Окно быстрой покупки из прайса (js/cart.js, #buy): позиция, обычная/льготная цена, количество, контакты, сумма → оплата. Корзину не трогает.
+BUY = '''<!-- Быстрая покупка из прайса: данные подставляются из data-buy кнопки «Купить» -->
+<dialog class="modal book buy" id="buy" aria-labelledby="buy-t">
+  <div class="modal__card book__card">
+    <form class="cform cform--modal book__form" novalidate data-action="" data-own>
+      <button class="modal__x js-buy-close" type="button" aria-label="Закрыть"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="cform__body">
+        <div class="cform__top"><h3 class="cform__t" id="buy-t">Быстрая покупка</h3></div>
+        <div class="buy__item">
+          <div class="buy__info"><b class="buy__name"></b><small class="buy__desc"></small></div>
+          <div class="buy__row"><p class="buy__price"><s class="buy__old" hidden></s><b class="buy__unit-v"></b><small class="buy__unit"></small></p>
+          <div class="step"><button type="button" class="step__b" data-d="-1" aria-label="Уменьшить количество">−</button><output class="step__v" aria-live="polite">1</output><button type="button" class="step__b" data-d="1" aria-label="Увеличить количество">+</button></div></div>
+        </div>
+        <fieldset class="cform__set buy__tarif"><legend>Цена</legend><div class="book__types">
+          <label class="book__type"><input type="radio" name="tarif" value="main" checked><span><b>Обычная</b><small class="buy__t-main"></small></span></label>
+          <label class="book__type"><input type="radio" name="tarif" value="alt"><span><b class="buy__t-name"></b><small class="buy__t-alt"></small></span></label></div>
+          <p class="buy__hint" hidden></p></fieldset>
+        <div class="field"><input id="q-name" name="name" type="text" autocomplete="name" placeholder=" " required><label for="q-name">Имя</label><span class="field__err">Как к&nbsp;вам обращаться?</span></div>
+        <div class="cform__row">
+          <div class="field"><input id="q-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder=" " required><label for="q-phone">Телефон</label><span class="field__err">Проверьте номер&nbsp;— нужно 10&nbsp;цифр после +7</span></div>
+          <div class="field"><input id="q-mail" name="email" type="email" autocomplete="email" placeholder=" " required><label for="q-mail">Email для чека</label><span class="field__err">Проверьте адрес почты</span></div>
+        </div>
+        <div class="cform__agree">
+          <label class="agree"><input type="checkbox" name="agree" required><span class="agree__box"></span><span>Согласен на&nbsp;<a href="politika-personalnyh-dannyh.html" target="_blank">обработку персональных данных</a> и&nbsp;с&nbsp;<a href="dogovor-oferty.html" target="_blank">договором оферты</a></span></label>
+          <span class="field__err field__err--agree">Нужно согласие, чтобы оформить заказ</span>
+        </div>
+        <div class="buy__foot"><div class="buy__total" aria-live="polite"><span>Итого</span><b class="buy__total-v"></b></div>
+        <button class="btn btn--primary cform__go" type="submit">Перейти к&nbsp;оплате</button></div>
+        <p class="book__note">Вы&nbsp;перейдёте на&nbsp;страницу банка для оплаты заказа.</p>
+        <p class="buy__fail" role="alert" hidden>Не&nbsp;получилось создать заказ. Попробуйте ещё раз или позвоните нам.</p>
+      </div>
+    </form>
+  </div>
+</dialog>'''
+
 def page(slug, title, desc, body, book=False, fab='', gallery=False):
     PAGES.append(slug)
     html = '''<!doctype html>
@@ -327,7 +399,7 @@ def page(slug, title, desc, body, book=False, fab='', gallery=False):
 <script src="js/landing.js?v=%(V)s"></script>
 </body>
 </html>
-''' % dict(P, T=title, D=desc, V=VER, S=slug.replace('.html', ''), BODY=body, BOOK=BOOK if book else '', LB=P['LB'] if gallery else '', TIP=TIP,
+''' % dict(P, T=title, D=desc, V=VER, S=slug.replace('.html', ''), BODY=body, BOOK=(BOOK if book else '') + (BUY if 'js-buy' in body else ''), LB=P['LB'] if gallery else '', TIP=TIP,
            FAB='<!-- Всегда доступная кнопка записи -->\n' + fab.replace('class="btn btn--primary js-book"', 'class="lp-fab btn btn--primary js-book" aria-hidden="true" tabindex="-1"') if fab else '')
     io.open(os.path.join(ROOT, slug), 'w', encoding='utf-8').write(typograph(html))
 

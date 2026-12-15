@@ -103,6 +103,90 @@
     });
   });
 
+  /* ---------- Телефон: маска +7 (корзина и быстрая покупка) ---------- */
+  function phoneMask(phone) {
+    phone.addEventListener('focus', function () { if (!phone.value) phone.value = '+7 '; });
+    phone.addEventListener('blur', function () { if (phone.value.replace(/\D/g, '').length <= 1) phone.value = ''; });
+    phone.addEventListener('input', function () {
+      var d = phone.value.replace(/\D/g, ''); if (d[0] === '8') d = '7' + d.slice(1); if (d[0] !== '7') d = '7' + d; d = d.slice(0, 11);
+      var o = '+7'; if (d.length > 1) o += ' ' + d.slice(1, 4); if (d.length > 4) o += ' ' + d.slice(4, 7); if (d.length > 7) o += '-' + d.slice(7, 9); if (d.length > 9) o += '-' + d.slice(9, 11);
+      phone.value = o;
+    });
+  }
+
+  /* ---------- Быстрая покупка из прайса (окно #buy, кнопки .js-buy) ----------
+     data-buy кнопки — JSON {id, kind, name, desc, unit, price, old, max, alt: {label, note, price, old}}; alt — льготная цена (может не быть).
+     Корзину не трогает: заказ из одной позиции сразу уходит на data-action формы в том же виде, что и из корзины (плюс quick: true). */
+  (function () {
+    var dlg = $('#buy'), btns = $$('.js-buy');
+    if (!dlg || !dlg.showModal || !btns.length) return;
+    var form = $('form', dlg), it = null, n = 1, html = document.documentElement;
+    var isAlt = function () { return !!(it.alt && $('[name="tarif"][value="alt"]', form).checked); };
+    var cur = function () { return isAlt() ? it.alt : it; };
+    var draw = function () {
+      var c = cur(), max = it.max || 10, sale = c.old > c.price;
+      $('.buy__unit-v', dlg).textContent = rub(c.price);
+      $('.buy__old', dlg).textContent = sale ? rub(c.old) : ''; $('.buy__old', dlg).hidden = !sale;
+      $('.step__v', dlg).textContent = n;
+      $('[data-d="-1"]', dlg).disabled = n <= 1; $('[data-d="1"]', dlg).disabled = n >= max;
+      $('.buy__total-v', dlg).textContent = rub(c.price * n);
+      $('.buy__hint', dlg).hidden = !isAlt();
+    };
+    var close = function () {
+      if (!dlg.open || dlg.classList.contains('is-closing')) return;
+      dlg.classList.add('is-closing');
+      setTimeout(function () { dlg.classList.remove('is-closing'); dlg.close(); }, 200);
+    };
+    dlg.addEventListener('close', function () { html.classList.remove('modal-open'); });
+    dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
+    dlg.addEventListener('mousedown', function (e) { if (e.target === dlg) close(); });
+    $$('.js-buy-close', dlg).forEach(function (b) { b.addEventListener('click', close); });
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        try { it = JSON.parse(b.dataset.buy); } catch (e) { return; }
+        n = 1; $('[name="tarif"][value="main"]', form).checked = true;   // контакты, если уже вводили, остаются
+        $('.buy__name', dlg).textContent = it.name; $('.buy__desc', dlg).textContent = it.desc || '';
+        $('.buy__unit', dlg).textContent = it.unit || '';
+        $('.buy__tarif', dlg).hidden = !it.alt;
+        if (it.alt) {
+          $('.buy__t-main', dlg).textContent = rub(it.price); $('.buy__t-name', dlg).textContent = it.alt.label.replace(/ цена$/, '');
+          $('.buy__t-alt', dlg).textContent = rub(it.alt.price); $('.buy__hint', dlg).textContent = it.alt.note.replace(/\s*—?\s*при предъявлении документа\.?$/, '.') + ' Купить можно онлайн, документ покажете на ресепшене при первом посещении.';
+        }
+        $('.buy__fail', dlg).hidden = true; $('.cform__go', form).disabled = false;
+        draw(); html.classList.add('modal-open'); dlg.showModal(); form.scrollTop = 0;
+      });
+    });
+    $$('.step__b', dlg).forEach(function (b) { b.addEventListener('click', function () { n = Math.min(it.max || 10, Math.max(1, n + +b.dataset.d)); draw(); }); });
+    $$('[name="tarif"]', form).forEach(function (r) { r.addEventListener('change', draw); });
+    var name = $('[name="name"]', form), phone = $('[name="phone"]', form), mail = $('[name="email"]', form), agree = $('[name="agree"]', form);
+    phoneMask(phone);
+    [name, phone, mail].forEach(function (i) { i.addEventListener('input', function () { i.closest('.field').classList.remove('is-bad'); }); });
+    agree.addEventListener('change', function () { if (agree.checked) $('.field__err--agree', form).classList.remove('is-on'); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var ok = { name: !!name.value.trim(), phone: phone.value.replace(/\D/g, '').length === 11, mail: /^\S+@\S+\.\S+$/.test(mail.value.trim()), agree: agree.checked };
+      name.closest('.field').classList.toggle('is-bad', !ok.name);
+      phone.closest('.field').classList.toggle('is-bad', !ok.phone);
+      mail.closest('.field').classList.toggle('is-bad', !ok.mail);
+      $('.field__err--agree', form).classList.toggle('is-on', !ok.agree);
+      var first = !ok.name ? name : !ok.phone ? phone : !ok.mail ? mail : !ok.agree ? agree : null;
+      if (first) { form.classList.remove('is-shake'); void form.offsetWidth; form.classList.add('is-shake'); first.focus(); return; }
+      var c = cur(), sum = c.price * n, full = (c.old > c.price ? c.old : c.price) * n;
+      var order = { n: 'K2-' + String(Date.now()).slice(-6), date: new Date().toISOString(), quick: true,
+        items: [{ id: it.id, kind: it.kind, name: it.name, url: it.url, params: it.alt ? ['Цена: ' + (isAlt() ? 'льготная' : 'обычная')] : [], unit: it.unit, price: c.price, old: c.old, qty: n, max: it.max }],
+        promo: null, totals: { base: full, disc: full - sum, items: sum, promo: 0, total: sum },
+        buyer: { name: name.value.trim(), phone: phone.value, email: mail.value.trim(), comment: '' } };
+      var go = $('.cform__go', form), action = form.dataset.action; go.disabled = true;
+      var done = function () { write(ORDER_KEY, order); window.location.href = base + 'spasibo.html?order=' + encodeURIComponent(order.n); };
+      // ЗДЕСЬ РАЗРАБОТЧИК: тот же адрес, что у корзины; сервер сам считает сумму и отвечает {"paymentUrl": "…"}. Пустой data-action — демо.
+      if (!action) { done(); return; }
+      fetch(action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(order) })
+        .then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (res) { if (res && res.paymentUrl) { write(ORDER_KEY, order); window.location.href = res.paymentUrl; } else done(); })
+        .catch(function () { go.disabled = false; $('.buy__fail', dlg).hidden = false; });
+    });
+  })();
+
   /* ---------- Страница корзины ---------- */
   var root = $('#cart');
   if (!root) return;
@@ -189,15 +273,7 @@
   // Оформление: проверка полей → (разработчик: создать заказ на сервере и перейти на страницу банка) → spasibo.html
   var form = $('.cart__form', root);
   var phone = $('[name="phone"]', form);
-  if (phone) {
-    phone.addEventListener('focus', function () { if (!phone.value) phone.value = '+7 '; });
-    phone.addEventListener('blur', function () { if (phone.value.replace(/\D/g, '').length <= 1) phone.value = ''; });
-    phone.addEventListener('input', function () {
-      var d = phone.value.replace(/\D/g, ''); if (d[0] === '8') d = '7' + d.slice(1); if (d[0] !== '7') d = '7' + d; d = d.slice(0, 11);
-      var o = '+7'; if (d.length > 1) o += ' ' + d.slice(1, 4); if (d.length > 4) o += ' ' + d.slice(4, 7); if (d.length > 7) o += '-' + d.slice(7, 9); if (d.length > 9) o += '-' + d.slice(9, 11);
-      phone.value = o;
-    });
-  }
+  if (phone) phoneMask(phone);
   $$('input', form).forEach(function (inp) { inp.addEventListener('input', function () { inp.closest('.field') && inp.closest('.field').classList.remove('is-bad'); }); });
   form.addEventListener('submit', function (e) {
     e.preventDefault();

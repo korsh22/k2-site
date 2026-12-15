@@ -1683,3 +1683,36 @@ a.cart__name:hover{color:var(--red)}
 .book__lvl-note{margin-top:8px}
 .book__lvl-note[hidden]{display:none}
 @media (max-width:420px){.book__types--3 .book__type b{font-size:14px;line-height:18px}.book__types--3 .book__type small{font-size:12px}}
+
+/* ---------- Прайс: «Купить» и окно быстрой покупки (#buy, js/cart.js) ---------- */
+.prow:has(.prow__btns){grid-template-columns:minmax(0,1fr) auto minmax(140px,auto)}
+.prow:has(.prow__btns) .prow__v{grid-column:3;justify-self:end}
+.prow__btns{grid-column:2;grid-row:1/span 2;align-self:center;display:flex;align-items:center;gap:8px}
+.prow__buy{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 18px;border:0;border-radius:var(--pill);background:var(--red);color:var(--white);font:600 var(--t-small)/1 var(--font-text);cursor:pointer;white-space:nowrap;transition:background-color .2s}
+.prow__buy:hover{background:var(--graphite)}
+.prow__buy:focus-visible{outline:2px solid var(--graphite);outline-offset:2px}
+.buy__item{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:var(--r-md);background:var(--white)}
+.buy__name{display:block;font:700 var(--t-h5)/var(--l-h5) var(--font-display)}
+.buy__desc{display:block;margin-top:4px;color:var(--grey-600);font-size:var(--t-small);line-height:var(--l-small)}
+.buy__row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;border-top:1px dashed var(--stone-300)}
+.buy__price{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.buy__price b{font:700 var(--t-h5)/1.2 var(--font-display);white-space:nowrap}
+.buy__price s{color:var(--stone-500);font-size:var(--t-small);text-decoration-color:var(--red)}
+.buy__price small{color:var(--grey-600);font-size:var(--t-small)}
+.buy__tarif[hidden],.buy__hint[hidden],.buy__old[hidden],.buy__fail[hidden]{display:none}
+.buy__hint{margin:8px 0 0;font-size:var(--t-small);line-height:var(--l-small);color:var(--grey-600)}
+.buy__foot{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.buy__total span{display:block;color:var(--grey-600);font-size:var(--t-small)}
+.buy__total b{display:block;margin-top:4px;font:700 28px/1.1 var(--font-display);color:var(--red);white-space:nowrap}
+.buy .buy__foot .cform__go{margin:0;align-self:center}
+.buy__fail{margin:0;color:var(--red);font-size:var(--t-small);text-align:center}
+@media (max-width:767px){
+  .prow:has(.prow__btns){grid-template-columns:minmax(0,1fr) auto}
+  .prow:has(.prow__btns) .prow__v{grid-column:2;grid-row:1/span 2;align-self:start}
+  .prow__btns{grid-column:1/-1;grid-row:3;margin-top:10px}
+  .prow__btns .prow__go{margin-top:0;min-height:40px}
+  .buy__foot{flex-direction:column;align-items:stretch;gap:14px}
+  .buy__total{display:flex;justify-content:space-between;align-items:baseline}
+  .buy__total b{margin:0}
+  .buy .buy__foot .cform__go{align-self:stretch}
+}
