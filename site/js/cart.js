@@ -68,8 +68,9 @@
   $$('.js-cart-add').forEach(function (b) {
     b.addEventListener('click', function () {
       var it; try { it = JSON.parse(b.dataset.cart); } catch (e) { return; }
-      // Варианты товара (.itp__vars): каждая группа должна быть выбрана; выбранное — в параметры позиции
-      var vars = $('.itp__vars');
+      // Варианты товара (.itp__vars): каждая группа должна быть выбрана; выбранное — в параметры позиции.
+      // Выбор есть и в шапке, и в правой карточке (они синхронизированы) — проверяем тот, что рядом с кнопкой
+      var vars = $('.itp__vars', b.closest('.itp__card') || b.closest('.itp__ht') || document);
       if (vars) {
         var groups = $$('.itp__var', vars), miss = [], chosen = [];
         groups.forEach(function (g) {
@@ -94,11 +95,12 @@
     });
   });
 
-  // выбор варианта убирает подсказку «Выберите размер»
+  // выбор варианта: тот же вариант отмечается во втором блоке выбора; убирает подсказку «Выберите размер»
   $$('.itp__vars input').forEach(function (i) {
     i.addEventListener('change', function () {
-      var v = $('.itp__vars'); if (!v || !$$('.itp__var', v).every(function (g) { return $('input:checked', g); })) return;
-      v.classList.remove('is-bad'); $('.itp__vars-err', v).hidden = true;
+      $$('.itp__vars input').forEach(function (o) { if (o !== i && o.dataset.k === i.dataset.k && o.value === i.value) o.checked = true; });
+      var all = $$('.itp__vars'); if (!all.length || !$$('.itp__var', all[0]).every(function (g) { return $('input:checked', g); })) return;
+      all.forEach(function (v) { v.classList.remove('is-bad'); $('.itp__vars-err', v).hidden = true; });
       $$('.js-cart-add.is-added').forEach(function (b) { b.classList.remove('is-added'); if (b.dataset.cartLabel) b.innerHTML = b.dataset.cartLabel; });  // другой вариант — можно добавить снова
     });
   });

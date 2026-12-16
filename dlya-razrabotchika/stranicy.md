@@ -58,6 +58,14 @@
 | `sorevnovaniya-po-boulderingu.html` | Соревнования по боулдерингу — мероприятия скалодрома К2 | Мероприятие | [открыть](https://korsh22.github.io/k2-site/sorevnovaniya-po-boulderingu.html) |
 | `spasibo.html` | Спасибо за заказ — скалодром К2 | Корзина / оплата | [открыть](https://korsh22.github.io/k2-site/spasibo.html) |
 | `tehnika-bezopasnosti.html` | Техника безопасности — скалодром К2 | Текстовая страница | [открыть](https://korsh22.github.io/k2-site/tehnika-bezopasnosti.html) |
+| `trener-anna-smirnova.html` | Анна Смирнова, тренер — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-anna-smirnova.html) |
+| `trener-artem-sokolov.html` | Артём Соколов, тренер pro — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-artem-sokolov.html) |
+| `trener-dmitrij-orlov.html` | Дмитрий Орлов, тренер — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-dmitrij-orlov.html) |
+| `trener-ilya-morozov.html` | Илья Морозов, инструктор — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-ilya-morozov.html) |
+| `trener-maksim-lebedev.html` | Максим Лебедев, тренер — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-maksim-lebedev.html) |
+| `trener-nikita-pavlov.html` | Никита Павлов, инструктор — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-nikita-pavlov.html) |
+| `trener-olga-kuznecova.html` | Ольга Кузнецова, тренер pro — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-olga-kuznecova.html) |
+| `trener-sergej-volkov.html` | Сергей Волков, тренер pro — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trener-sergej-volkov.html) |
 | `trenery.html` | Тренеры — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/trenery.html) |
 | `vakansii.html` | Вакансии — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/vakansii.html) |
 | `video.html` | Видео — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/video.html) |

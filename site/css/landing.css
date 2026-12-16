@@ -1716,3 +1716,50 @@ a.cart__name:hover{color:var(--red)}
   .buy__total b{margin:0}
   .buy .buy__foot .cform__go{align-self:stretch}
 }
+
+/* ---------- Окно записи: выбранный вариант — красным ---------- */
+.book__type input:checked+span{background:var(--red);border-color:var(--red);box-shadow:none;color:var(--white)}
+.book__type input:checked+span small{color:rgba(255,255,255,.85)}
+.book__type:hover input:not(:checked):not(:disabled)+span{border-color:var(--graphite)}
+.book__count[hidden]{display:none}
+.book__coach{margin:10px 0 0;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:var(--pill);background:var(--white);font:600 var(--t-small)/1.2 var(--font-text);color:var(--graphite)}
+.book__coach[hidden]{display:none}
+
+/* ---------- Тренеры: шильдик уровня, карточка-ссылка, фильтр ---------- */
+.cbadge{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:var(--pill);font:700 12px/1 var(--font-text);letter-spacing:.02em;white-space:nowrap;background:var(--white);color:var(--graphite)}
+.cbadge--trainer{background:var(--graphite);color:var(--white)}
+.cbadge--pro{background:var(--red);color:var(--white)}
+.lp-coach__lvl{position:absolute;left:12px;top:12px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.lp-coach--link{color:inherit;text-decoration:none}
+.lp-coach--link:hover .lp-coach__go{text-decoration-color:currentColor}
+.lp-coach--link:hover .lp-coach__plus,.lp-coach--link:focus-visible .lp-coach__plus{background:var(--red);color:var(--white)}
+.lp-coach--link:focus-visible{outline:2px solid var(--graphite);outline-offset:4px;border-radius:var(--r-lg)}
+.lp-coach[hidden]{display:none}
+.cfilter{margin-bottom:32px;display:flex;flex-wrap:wrap;gap:8px}
+.cfilter .chip{cursor:pointer}
+.cfilter .chip[aria-pressed="true"]{background:var(--graphite);border-color:var(--graphite);color:var(--white)}
+.cfilter__empty{margin:24px 0 0;color:var(--grey-600)}
+.cfilter__empty[hidden]{display:none}
+
+/* ---------- Страница тренера (trener-*.html) ---------- */
+.itp--coach .itp__hg{grid-template-columns:1fr}
+.itp--coach .itp__ht{max-width:880px}
+.itp__tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.itp__tags .badge{background:rgba(255,255,255,.12);color:var(--white)}
+.itp__tags--s{margin:0}
+.itp__tags--s .badge{background:var(--grey-100);color:var(--graphite)}
+.itp__from{color:var(--stone-400);font-size:var(--t-small)}
+.itp__poster--coach{aspect-ratio:4/5;width:min(100%, calc(38vh * 4 / 5))}
+.coach__go{margin-top:32px}
+
+/* ---------- Товар магазина: выбор вариантов в правой карточке ---------- */
+.itp__card .itp__vars{margin:0;gap:12px}
+.itp__card .itp__var legend{color:var(--grey-600)}
+.itp__card .vchips span{border-color:var(--stone-300);color:var(--graphite);min-width:40px;height:36px;padding:0 10px;font-size:var(--t-small)}
+.itp__card .vchips label:hover span{border-color:var(--graphite)}
+.itp__card .vchips input:checked + span{background:var(--graphite);border-color:var(--graphite);color:var(--white)}
+.itp__card .itp__vars-err{color:var(--red)}
+.lp-coach__img .cbadge{font:700 12px/1 var(--font-text);color:var(--graphite)}
+.lp-coach__img .cbadge--trainer,.lp-coach__img .cbadge--pro{color:var(--white)}
+.itp__side.is-compact .itp__vars{grid-column:1/-1}
+.itp__side.is-compact .itp__tags--s{grid-column:1/-1}

@@ -181,7 +181,7 @@
     var bForm = $('form', book);
     var LIMIT = { group: { min: 1, max: 8, t: 'В группе — до 8 человек' }, personal: { min: 1, max: 3, t: 'Персонально — от 1 до 3 участников' } };
     var PR = {}; try { PR = JSON.parse(book.dataset.prices || '{}'); } catch (e) { PR = {}; }
-    var cnt = { adults: 1, kids: 0 };
+    var cnt = { adults: 1, kids: 0 }, coach = '', coachLvl = '';
     var rub = function (n) { return n == null ? '[____]&nbsp;₽' : n.toLocaleString('ru-RU') + '&nbsp;₽'; };
     var type = function () { return $('[name="type"]:checked', bForm).value; };
     var level = function () { var l = $('[name="level"]:checked', bForm); return l ? l.value : 'trainer'; };
@@ -203,7 +203,14 @@
       gIn.disabled = noGroup; gIn.closest('.book__type').classList.toggle('is-off', noGroup);
       if (noGroup && gIn.checked) $('[name="type"][value="personal"]', bForm).checked = true;
       var note = $('.book__lvl-note', bForm); if (note) note.hidden = !noGroup;
-      var t = type(), L = LIMIT[t], total = cnt.adults + cnt.kids;
+      var t = type(), L = LIMIT[t];
+      // в группе — только взрослые; дети в группе — через детскую секцию (отдельная форма)
+      var kidsRow = $('.book__count[data-k="kids"]', bForm);
+      if (t === 'group' && cnt.kids) { cnt.adults = Math.max(cnt.adults, 1); cnt.kids = 0; }
+      if (kidsRow) kidsRow.hidden = t === 'group';
+      // выбрали другой уровень — запись уже не к этому тренеру
+      if (coach && level() !== coachLvl) { coach = ''; var ce = $('.book__coach', bForm); if (ce) ce.hidden = true; }
+      var total = cnt.adults + cnt.kids;
       while (total > L.max) { if (cnt.kids > 0) cnt.kids--; else cnt.adults--; total = cnt.adults + cnt.kids; }
       if (total < L.min) { cnt.adults = L.min; total = cnt.adults + cnt.kids; }
       $$('.book__count', bForm).forEach(function (row) {
@@ -233,6 +240,11 @@
       b.addEventListener('click', function () {
         if (b.dataset.bookType) { var r = $('[name="type"][value="' + b.dataset.bookType + '"]', bForm); if (r && !r.disabled) r.checked = true; }
         if (b.dataset.bookAdults || b.dataset.bookKids) cnt = { adults: +(b.dataset.bookAdults || 0), kids: +(b.dataset.bookKids || 0) };
+        if (b.dataset.bookLevel) { var lr = $('[name="level"][value="' + b.dataset.bookLevel + '"]', bForm); if (lr) lr.checked = true; }
+        coach = b.dataset.bookCoach || ''; coachLvl = b.dataset.bookLevel || '';  // запись к конкретному тренеру (страница тренера)
+        var cEl = $('.book__coach', bForm);
+        if (!cEl) { cEl = document.createElement('p'); cEl.className = 'book__coach'; $('.cform__top', bForm).appendChild(cEl); }
+        cEl.textContent = coach ? 'Тренер: ' + coach : ''; cEl.hidden = !coach;
         recalc(); B.open();
       });
     });
@@ -243,7 +255,7 @@
       var C = calc(); if (C.sum == null) return;
       var dv = $('[name="date"]', bForm).value, tv = $('[name="time"]', bForm).value;
       var who = [cnt.adults ? 'взрослых: ' + cnt.adults : '', cnt.kids ? 'детей: ' + cnt.kids : ''].filter(Boolean).join(', ');
-      var params = ['Формат: ' + (C.t === 'group' ? 'в группе' : 'персонально'), 'Проводит: ' + (C.P.name || ''), 'Участники: ' + who,
+      var params = ['Формат: ' + (C.t === 'group' ? 'в группе' : 'персонально'), 'Проводит: ' + (C.P.name || '') + (coach ? ' — ' + coach : ''), 'Участники: ' + who,
                     'Дата: ' + (dv ? dv.split('-').reverse().join('.') : 'подберём с администратором'), 'Время: ' + (tv || 'любое')];
       var page = location.pathname.split('/').pop() || 'pervyj-raz.html';
       if (C.t === 'group') K2Cart.add({ id: 'trial-group-' + level(), kind: 'training', name: 'Пробная тренировка в группе', img: 'k2-first-3.jpg', url: page, params: params, unit: 'за участника', price: C.P.group, max: LIMIT.group.max }, C.n);
@@ -252,6 +264,20 @@
       window.location.href = 'korzina.html';
     });
     recalc();
+  }
+
+  /* ---------- Тренеры (trenery.html): фильтр по уровню и «для кого». Кнопки .js-cf (data-cf), карточки [data-cf] — уровень и для кого через пробел ---------- */
+  var cfBtns = $$('.js-cf');
+  if (cfBtns.length) {
+    var cfCards = $$('.lp-coach[data-cf]'), cfEmpty = $('.cfilter__empty');
+    var cfShow = function (k) {
+      var n = 0;
+      cfBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.cf === k)); });
+      cfCards.forEach(function (c) { var on = k === 'all' || c.dataset.cf.split(' ').indexOf(k) >= 0; c.hidden = !on; if (on) { n++; c.classList.add('in'); } });
+      if (cfEmpty) cfEmpty.hidden = n > 0;
+    };
+    cfBtns.forEach(function (b) { b.addEventListener('click', function () { cfShow(b.dataset.cf); }); });
+    var cfHash = location.hash.slice(1); if (cfHash && cfBtns.some(function (b) { return b.dataset.cf === cfHash; })) cfShow(cfHash);
   }
 
   /* ---------- Шаблоны «Товар» / «Мероприятие»: правая карточка липкая и всегда видна целиком — прилипает верхним краем

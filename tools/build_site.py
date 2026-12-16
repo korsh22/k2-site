@@ -4,7 +4,8 @@
 Тексты — по ТЗ; всё, что должен дать скалодром (цены, имена, даты, тексты документов), — в [квадратных скобках].
 Запуск после build_pages.py:  python tools/build_site.py
 """
-import io, os, re, sys
+import io, os, re, sys, json
+import html as html_mod
 sys.path.insert(0, os.path.dirname(__file__))
 from typograph import process as typograph
 from chrome import ROOT, VER, MAIN, parts
@@ -43,8 +44,9 @@ def join_btn(text, title, topic='', cls='btn btn--primary'):
     t = ' data-join-topic="%s"' % topic if topic else ''
     return '<button class="%s js-join" type="button" aria-haspopup="dialog" aria-controls="join" data-join-title="%s"%s>%s</button>' % (cls, title, t, text)
 
-def book_btn(text, typ='', adults=None, kids=None, cls='btn btn--primary'):
-    a = (' data-book-type="%s"' % typ if typ else '') + (' data-book-adults="%d"' % adults if adults is not None else '') + (' data-book-kids="%d"' % kids if kids is not None else '')
+def book_btn(text, typ='', adults=None, kids=None, cls='btn btn--primary', level='', coach=''):
+    a = (' data-book-type="%s"' % typ if typ else '') + (' data-book-level="%s"' % level if level else '') + (' data-book-coach="%s"' % coach if coach else '')
+    a += '' + (' data-book-adults="%d"' % adults if adults is not None else '') + (' data-book-kids="%d"' % kids if kids is not None else '')
     return '<button class="%s js-book" type="button"%s>%s</button>' % (cls, a, text)
 
 def plain(t):
@@ -254,7 +256,25 @@ def gal(items, more_from=7):
 COACH_PLUS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
 COACH_BIO_STUB = ('[Пара абзацев о&nbsp;тренере: как пришёл в&nbsp;скалолазание, какой опыт, как строит тренировки и&nbsp;что важно в&nbsp;работе с&nbsp;учениками.]',
                   '[Боулдеринг, трудность, страховка]', '[Новички, взрослые, дети, подготовка к&nbsp;соревнованиям]', '[Разряды, соревнования, выезды на&nbsp;скалы]')
+COACH_LVL = {'instructor': 'Инструктор', 'trainer': 'Тренер', 'pro': 'Тренер PRO'}
+COACH_WHO = {'adults': 'Для взрослых', 'kids': 'Для детей'}
+# Рыба: уровень и с кем работает (в CMS — поля тренера). Имя → (уровень, для кого)
+COACH_META = {'Артём Соколов': ('pro', 'adults'), 'Максим Лебедев': ('trainer', 'adults kids'), 'Илья Морозов': ('instructor', 'adults'),
+              'Ольга Кузнецова': ('pro', 'adults kids'), 'Дмитрий Орлов': ('trainer', 'kids'), 'Никита Павлов': ('instructor', 'kids adults'),
+              'Сергей Волков': ('pro', 'kids'), 'Анна Смирнова': ('trainer', 'kids')}
+_TR = dict(zip('абвгдеёжзийклмнопрстуфхцчшщъыьэюя', ['a','b','v','g','d','e','e','zh','z','i','j','k','l','m','n','o','p','r','s','t','u','f','h','c','ch','sh','shch','','y','','e','yu','ya']))
+def coach_slug(n):
+    return 'trener-' + re.sub(r'-+', '-', ''.join(_TR.get(ch, ch if ch.isalnum() else '-') for ch in plain(n).lower())).strip('-') + '.html'
+def coach_badge(lvl, cls=''):
+    return '<span class="cbadge cbadge--%s%s">%s</span>' % (lvl, ' ' + cls if cls else '', COACH_LVL[lvl])
+
 def coach_card(n, r, q, img, bio=None):
+    m = COACH_META.get(plain(n))
+    if m:  # у тренера есть своя страница: карточка — ссылка, на фото — шильдик уровня
+        return ('<a class="lp-coach lp-coach--link reveal" href="%s" data-cf="%s %s">'
+                '<div class="lp-coach__img"><img src="assets/img/%s" alt="Фото-заглушка" loading="lazy">%s<span class="lp-coach__plus">%s</span></div>'
+                '<b class="lp-coach__n">%s</b><span class="lp-coach__r">%s</span><span class="lp-coach__q">%s</span>'
+                '<span class="lp-coach__go">Подробнее о&nbsp;тренере</span></a>') % (coach_slug(n), m[0], m[1], img, coach_badge(m[0], 'lp-coach__lvl'), ARROW, n, r, q)
     about, spec, who, ach = bio or COACH_BIO_STUB
     bio = ('<div class="lp-coach__bio" hidden><p class="cm__about">%s</p>'
            '<dl class="cm__facts"><div><dt>Специализация</dt><dd>%s</dd></div>'
@@ -268,7 +288,12 @@ def coach_card(n, r, q, img, bio=None):
 
 def coaches(items):
     # фото — временные заглушки (не наши тренеры), заменить снимками тренеров К2
-    return '<div class="lp-coaches">%s</div>' % ''.join(coach_card(c[0], c[1], c[2], 'coach-%d.jpg' % (i % 4 + 1), c[3] if len(c) > 3 else None) for i, c in enumerate(items))
+    return '<div class="lp-coaches">%s</div>' % ''.join(coach_card(c[0], c[1], c[2], coach_img(c[0], i), c[3] if len(c) > 3 else None) for i, c in enumerate(items))
+
+def coach_img(n, i=0):
+    # одно и то же фото у тренера во всех блоках (по порядку в общем списке); фото — заглушки
+    names = [plain(c[0]) for c in COACH_FISH_ADULT + COACH_FISH_KIDS]
+    return 'coach-%d.jpg' % ((names.index(plain(n)) if plain(n) in names else i) % 4 + 1)
 
 NEXT_MARK = '<svg class="lp-next__mark" viewBox="19 24 698 322" aria-hidden="true"><path d="M716.4,59.9v89l-90,62.4l90-1v133.8h-347V219.8l90-35.4l-90-35.4V24.5h257L716.4,59.9z"/><path d="M167.4,167.2l23.7-143h146.3v4l-24,145h24v171H190.8l-23.3-141v141h-148v-320h148V167.2z"/></svg>'
 def nextcta(h2, text, btn, orbit='оставьте заявку · перезвоним · '):
@@ -789,7 +814,7 @@ page('detskaya-sekciya.html', 'Детская секция скалолазан�
 body = hero([('Для детей', 'dlya-detej.html'), ('Пробная тренировка', '')], 'Пробная тренировка для ребёнка',
             'Час на скалодроме с тренером: покажет, подберёт трассы по силам и проследит за безопасностью. Для детей от 5 лет.',
             'k2-02.jpg', [(I_CHILD, 'От 5 лет'), (I_SPARK, 'Опыт не нужен'), (I_GEAR, 'Снаряжение включено'), (I_PEOPLE, 'В группе или персонально')],
-            book_btn('Записать ребёнка', 'group', 0, 1) + link_btn('Вместе с ребёнком', '#family', 'btn btn--sec'), 'Взрослый и ребёнок на скалодроме')
+            book_btn('Записать ребёнка', 'personal', 0, 1) + link_btn('Вместе с ребёнком', '#family', 'btn btn--sec'), 'Взрослый и ребёнок на скалодроме')
 # «Как проходит» — сцена «60 минут», как на «Первом разе» (таймер 0→60, шаги и фото переключаются при прокрутке; логика — js/landing.js, setupHour)
 KID_HOUR = [(0, 5, 'p-gear.jpg', 'Знакомство и&nbsp;экипировка', '~5 мин', 'Тренер знакомится с&nbsp;ребёнком и&nbsp;подбирает ему снаряжение.'),
             (5, 15, 'p-fun.jpg', 'Инструктаж и&nbsp;разминка', '~10 мин', 'Простые правила безопасности и&nbsp;разминка в&nbsp;игровой форме.'),
@@ -822,7 +847,7 @@ def kfmt(top, badge, title, sub, items, text, typ, dark=False):
             '<h3 class="d lp-f__t lp-f__t--big">%s</h3>%s<ul class="lp-list%s">%s</ul><p class="lp-f__d">%s</p>'
             '<div class="lp-f__foot">%s%s</div></article>') % (
         ' lp-f--dark' if dark else '', top, ' badge--dark' if dark else '', badge, title, '<p class="lp-f__sub">%s</p>' % sub if sub else '',
-        '' if dark else ' lp-list--dark', ''.join('<li>%s%s</li>' % (CHECK, x) for x in items), text, KPRICE[typ], book_btn('Записаться', typ, 0, 1))
+        '' if dark else ' lp-list--dark', ''.join('<li>%s%s</li>' % (CHECK, x) for x in items), text, KPRICE[typ], book_btn('Записаться', typ, 0, 1) if typ == 'personal' else join_btn('Записаться', 'Запись ребёнка в&nbsp;группу', 'kids'))
 body += sec(sechead('Выберите удобный формат', 'Оба варианта подходят для первого знакомства ребёнка со&nbsp;скалолазанием. Отличаются размер группы, количество внимания тренера и&nbsp;стоимость.') +
             '<div class="lp-formats">' +
             kfmt('Пробная тренировка', 'Группа до 8 человек', 'Групповая', 'в&nbsp;спортивном клубе', ['60 минут', 'для детей от&nbsp;5&nbsp;лет', 'группа до&nbsp;8&nbsp;человек', 'работа тренера', 'необходимое снаряжение'],
@@ -832,9 +857,9 @@ body += sec(sechead('Выберите удобный формат', 'Оба ва
             helpbox('Не знаете, какой формат выбрать?', 'Оставьте заявку&nbsp;— администратор поможет подобрать подходящий вариант для ребёнка.', join_btn('Оставить заявку', 'Поможем выбрать формат', 'kids', 'btn btn--sec')),
             'formats', cls='stack lp-fmt')
 body += sec('<div class="lp-next lp-next--red reveal" id="family"><div><span class="mark">Для всей семьи</span><h2 class="d h2">Взрослый + ребёнок</h2><p class="lead">Полазайте вместе: тренер покажет основы обоим, а вы будете поддерживать друг друга на стене. В форме записи отметьте, сколько придёт взрослых и детей.</p></div>' +
-            book_btn('Записаться вместе', 'group', 1, 1, 'btn btn--light') + '</div>', tone='neutral', cls='sec--flush')
+            book_btn('Записаться вместе', 'personal', 1, 1, 'btn btn--light') + '</div>', tone='neutral', cls='sec--flush')
 # «Почему ребёнку стоит заниматься в К2» — копия блока из детской секции; кнопка здесь открывает запись на пробную (окно бронирования)
-body += KWHY.replace(trial_btn(cls='btn btn--light'), book_btn('Записать ребёнка на&nbsp;пробное', 'group', 0, 1, 'btn btn--light'))
+body += KWHY.replace(trial_btn(cls='btn btn--light'), book_btn('Записать ребёнка на&nbsp;пробное', 'personal', 0, 1, 'btn btn--light'))
 body += sec('<div class="lp-bring"><div class="lp-bring__main reveal"><h2 class="d h2">С собой — только удобная спортивная форма</h2><p class="lead muted">Скальные туфли, страховочную систему и магнезию выдадим на месте.</p>'
             '<p class="lp-bring__note">%s<span>Приходите за 10–15 минут до начала</span></p></div><div class="lp-bring__side reveal"><p class="lp-k">Для родителей</p>' % I_TIME +
             li(['раздевалка и шкафчики', 'душевые', 'аренда полотенец', 'можно посмотреть, как ребёнок лазает']) + '</div></div>', 'bring')
@@ -854,7 +879,7 @@ _tsub = _sub.replace(_sub[_sub.index('<div class="wrap lp-sub__in">'):], '<div c
     '<a href="#%s" style="--i:%d">%s<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>' % (h, i, t) for i, (h, t) in enumerate(TSUB)) + '</div></nav>\n')
 _i = body.index('</section>') + len('</section>')
 body = body[:_i] + '\n' + _tsub + body[_i:]
-fab = book_btn('Записаться на тренировку', 'group', 0, 1)
+fab = book_btn('Записаться на тренировку', 'personal', 0, 1)
 page('deti-pervyj-raz.html', 'Детская пробная тренировка по скалолазанию — скалодром К2', 'Пробная тренировка для детей от 5 лет и формат «взрослый + ребёнок»: с тренером, снаряжение включено. Скалодром К2.', body, book=True, fab=fab, gallery=True)
 
 
@@ -1039,15 +1064,15 @@ def order_btn(d, cls='btn btn--primary'):
     st = d.get('state', 'open')
     if st != 'open':
         return '<span class="%s itp__off" aria-disabled="true">%s</span>' % (cls.replace('btn--primary', 'btn--sec'), STATE_TXT[st])
-    return cart_btn('В&nbsp;корзину' if d['kind'] == 'product' else 'Записаться', d['cart'], cls)
+    return cart_btn('Купить' if d.get('shop') else 'В&nbsp;корзину' if d['kind'] == 'product' else 'Записаться', d['cart'], cls)
 
-def vars_html(d):
+def vars_html(d, pre_name='v'):
     """Выбор вариантов товара: [(название, [значения], выбрать первое заранее)]. Выбранное уходит в корзину параметрами (js/cart.js)"""
     if not d.get('vars'):
         return ''
     return ('<div class="itp__vars" data-vars>' + ''.join(
         '<fieldset class="itp__var"><legend>%s</legend><div class="vchips">%s</div></fieldset>' % (k, ''.join(
-            '<label><input type="radio" name="v-%d" value="%s" data-k="%s"%s><span>%s</span></label>' % (gi, v, k, ' checked' if pre and i == 0 else '', v)
+            '<label><input type="radio" name="%s-%d" value="%s" data-k="%s"%s><span>%s</span></label>' % (pre_name, gi, v, k, ' checked' if pre and i == 0 else '', v)
             for i, v in enumerate(vals))) for gi, (k, vals, pre) in enumerate(d['vars'])) +
         '<p class="itp__vars-err" role="alert" hidden></p></div>')
 
@@ -1087,12 +1112,13 @@ def item_page(slug, title, desc, d):
          '<figure class="itp__hero"%s><img src="assets/img/%s" alt="" fetchpriority="high"></figure></div></header>\n'
          '<div class="art__wrap wrap itp__wrap"><div class="art__body itp__body">%s</div>\n'
          '<aside class="itp__side"><div class="itp__card"><figure class="itp__poster"><img src="assets/img/%s" alt="Афиша: %s" loading="lazy">%s%s</figure>'
-         '<b class="itp__name d">%s</b>%s<ul class="itp__facts">%s</ul>%s</div>%s</aside></div></article>\n') % (
+         '<b class="itp__name d">%s</b>%s%s%s</div>%s</aside></div></article>\n') % (
         d['kind'], ' itp--past' if past else '', data, crumbs(d['crumbs']), badge, d['name'], d['lead'], vars_html(d), top, order_btn(d),
         link_btn('Ближайшие мероприятия', 'meropriyatiya.html#list', 'itp__q') if past else ask_link(nm), ' style="aspect-ratio:%s"' % d['hero_ratio'] if d.get('hero_ratio') else '', d['cover'], d['text'],
         d['poster'], nm, kb, '<span class="itp__state">%s</span>' % STATE_TXT[st] if st != 'open' else '',
         d['name'], top.replace('itp__date', 'itp__date itp__date--s').replace('class="itp__price"', 'class="itp__price itp__price--s"'),
-        ''.join('<li><span class="evp__ic">%s</span><span><small>%s</small><b>%s</b></span></li>' % f for f in facts), order_btn(d, 'btn btn--primary itp__go'),
+        '<ul class="itp__facts">%s</ul>' % ''.join('<li><span class="evp__ic">%s</span><span><small>%s</small><b>%s</b></span></li>' % f for f in facts) if not d.get('shop') else '',
+        (vars_html(d, 's') if d.get('shop') else '') + order_btn(d, 'btn btn--primary itp__go'),
         ASK_BOX % ask_link(nm, 'btn btn--sec btn--sm itp__ask-go'))
     if d.get('gallery'):  # следующий блок после текста: правая карточка прилипает только до него
         b += sec(sechead('Фотогалерея', 'Нажмите на фото — откроется галерея') + '\n' + gal(d['gallery']), 'photos')
@@ -1343,10 +1369,46 @@ page('o-skalodrome.html', 'О скалодроме К2 — боулдеринг 
 
 # ======================= ТРЕНЕРЫ =======================
 body = head([('О нас', 'o-skalodrome.html'), ('Тренеры', '')], 'Тренеры скалодрома К2', 'Хороший тренер не только сильно лазает, но и спокойно, понятно объясняет. Наши работают и со взрослыми, и с детьми.')
-body += sec(sechead('Тренеры для взрослых') + '\n' + coaches(COACH_FISH_ADULT) + '\n<!-- В MODX: тренеры — ресурсы или MIGX (фото, имя, должность, квалификация) -->', 'adults')
-body += sec(sechead('Детские тренеры') + '\n' + coaches(COACH_FISH_KIDS), 'kids', cls='lp-alt')
+CF = [('all', 'Все'), ('instructor', 'Инструкторы'), ('trainer', 'Тренеры'), ('pro', 'Тренеры PRO'), ('adults', 'Для взрослых'), ('kids', 'Для детей')]
+body += sec('<div class="chips cfilter reveal" role="group" aria-label="Фильтр тренеров">' + ''.join(
+    '<button class="chip js-cf" type="button" data-cf="%s" aria-pressed="%s">%s</button>' % (k, 'true' if k == 'all' else 'false', t) for k, t in CF) + '</div>'
+    + coaches(COACH_FISH_ADULT + COACH_FISH_KIDS) + '<p class="cfilter__empty" hidden>Таких тренеров пока нет.</p>'
+    + '\n<!-- В CMS: тренер — отдельный ресурс (фото, имя, должность, квалификация, уровень, для кого); фильтр — по уровню и «для кого» (js/landing.js, .js-cf) -->', 'all')
 body += nextcta('Хотите заниматься с тренером?', 'Оставьте заявку — подберём тренера под ваш уровень и цель.', join_btn('Оставить заявку', 'Занятия с тренером', 'trial', 'btn btn--light'), 'персонально · с тренером · ')
 page('trenery.html', 'Тренеры — скалодром К2', 'Тренеры скалодрома К2: тренировки для взрослых и детей, пробные занятия, школа скалолазания.', body)
+
+# ---------- Страница тренера (trener-*.html): шапка как у курса (имя, коротко, шильдик, цена «от», «Записаться»),
+# ниже — описание слева и карточка с фото справа, таблица цен, фото, видео. «Записаться» открывает окно записи с этим тренером.
+BOOK_PR = json.loads(html_mod.unescape(re.search(r'data-prices="([^"]+)"', BOOK).group(1)))
+def coach_page(c):
+    n, r, q, bio = c[0], c[1], c[2], c[3]
+    about, spec, who, ach = bio
+    lvl, whos = COACH_META[plain(n)]
+    pr = BOOK_PR[lvl]; nm = plain(n)
+    frm = min(v for v in (pr['group'], pr['personal']) if v)
+    kids_only = whos == 'kids'
+    btn = lambda cls='btn btn--primary': book_btn('Записаться', 'personal', 0 if kids_only else 1, 1 if kids_only else 0, cls, lvl, nm)
+    tags = coach_badge(lvl) + ''.join('<span class="badge">%s</span>' % COACH_WHO[w] for w in whos.split())
+    rows = []
+    if pr['group']: rows.append(('Пробная тренировка в&nbsp;группе', '60&nbsp;минут, группа до&nbsp;8&nbsp;человек, за&nbsp;участника', rub(pr['group'])))
+    rows.append(('Персональная тренировка', '90&nbsp;минут, 1&nbsp;участник', rub(pr['personal'])))
+    rows.append(('Доплата за&nbsp;участника', 'За&nbsp;2-го и&nbsp;3-го участника персональной тренировки', rub(pr['extra'])))
+    text = ('<h2 id="about">О&nbsp;тренере</h2><p>%s</p><h2>Специализация</h2><p>%s</p><h2>С&nbsp;кем работает</h2><p>%s</p><h2>Достижения</h2><p>%s</p>' % (about, spec, who, ach))
+    b = ('<article class="art itp itp--coach">\n<header class="art__head dark itp__head"><div class="wrap itp__hg"><div class="itp__ht">%s<div class="itp__tags">%s</div>'
+         '<h1 class="d art__t">%s</h1><p class="art__lead">%s · %s</p>'
+         '<div class="itp__buy"><div class="itp__price"><span class="itp__from">Тренировка</span><b class="d">от&nbsp;%s</b></div><div class="itp__act">%s</div></div></div></div></header>\n'
+         '<div class="art__wrap wrap itp__wrap"><div class="art__body itp__body">%s</div>\n'
+         '<aside class="itp__side"><div class="itp__card"><figure class="itp__poster itp__poster--coach"><img src="assets/img/%s" alt="Фото-заглушка: %s" loading="lazy"></figure>'
+         '<b class="itp__name d">%s</b><div class="itp__tags itp__tags--s">%s</div>%s</div></aside></div></article>\n') % (
+        crumbs([('О нас', 'o-skalodrome.html'), ('Тренеры', 'trenery.html'), (nm, '')]), tags, n, r, q, rub(frm), btn(),
+        text, coach_img(n), nm, n, tags, btn('btn btn--primary itp__go'))
+    b += sec(sechead('Цены', 'Стоимость тренировок у&nbsp;тренера уровня «%s». Точную цену подскажет администратор.' % COACH_LVL[lvl]) + plist(rows) +
+             '<div class="lp-center coach__go reveal">' + btn() + '</div>', 'prices')
+    b += sec(sechead('Фото с&nbsp;тренировок', 'Нажмите на&nbsp;фото&nbsp;— откроется галерея') + '\n' + gal(GAL_HALL), 'photos', cls='lp-alt')
+    b += shorts_block('Видео с&nbsp;тренировок', [('video.html#' + x[0], x[1], x[2], SH_DUR[i]) for i, x in enumerate(SH_VIDEO)])
+    others = [o for o in COACH_FISH_ADULT + COACH_FISH_KIDS if plain(o[0]) != nm and COACH_META[plain(o[0])][0] == lvl][:4] or (COACH_FISH_ADULT + COACH_FISH_KIDS)[:4]
+    b += sec(sechead('Другие тренеры', '', link_btn('Все тренеры', 'trenery.html', 'btn btn--sec reveal')) + '\n' + coaches([o for o in others if plain(o[0]) != nm]), 'more')
+    page(coach_slug(n), '%s, %s — скалодром К2' % (nm, COACH_LVL[lvl].lower()), plain('%s, скалодром К2: %s. %s.' % (nm, r, q)), b, book=True, gallery=True)
 
 
 # ======================= ВИДЕО =======================
@@ -1829,7 +1891,7 @@ for x in SHOP:
         kind='product', crumbs=[('Магазин', 'magazin.html'), (t, '')], name=x['name'], lead=x['lead'],
         cover=shop_img(x['id'], '-h'), poster=shop_img(x['id'], '-a4'), price=x['price'],
         hero_ratio='4/5' if shop_img(x['id']).endswith('.jpg') else '', old=x['old'], max=10, facts=x['facts'], vars=x['vars'],
-        cart_kind='merch', cart_img=shop_img(x['id']), unit='за штуку', cart_params=[],
+        cart_kind='merch', cart_img=shop_img(x['id']), unit='за штуку', cart_params=[], shop=True,
         text=text, faq=SHOP_FAQ, more_title='Другие товары', more_btn=link_btn('Весь магазин', 'magazin.html', 'btn btn--sec reveal'),
         more='<div class="bgrid bgrid--shop bgrid--shop3">' + ''.join(shop_card(o) for o in others) + '</div>'))
 
@@ -1886,6 +1948,13 @@ body = head([('Страница не найдена', '')], 'Такой стра
             '<div class="btns" style="margin-top:32px">' + link_btn('На главную', 'index.html', 'btn btn--primary') + link_btn('Цены', 'ceny.html', 'btn btn--sec') + '</div>')
 page('404.html', 'Страница не найдена — скалодром К2', 'Такой страницы нет на сайте скалодрома К2.', body)
 
+# Страницы тренеров (нужны shorts_block и остальные блоки выше)
+for _c in COACH_FISH_ADULT + COACH_FISH_KIDS:
+    coach_page(_c)
+# «Первый раз» (build_pages.py): в блоке тренеров — те же тренеры со своими страницами
+_pr = os.path.join(ROOT, 'pervyj-raz.html'); _t = io.open(_pr, encoding='utf-8').read()
+_t = re.sub(r'<div class="lp-coaches">.*?</article></div>', lambda m: coaches(COACH_FISH_ADULT[:3] + COACH_FISH_KIDS[:1]), _t, count=1, flags=re.S)
+io.open(_pr, 'w', encoding='utf-8').write(_t)
 print('страниц:', len(PAGES), '·', ', '.join(PAGES))
 
 
