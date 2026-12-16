@@ -1379,6 +1379,8 @@ page('trenery.html', 'Тренеры — скалодром К2', 'Тренер�
 
 # ---------- Страница тренера (trener-*.html): шапка как у курса (имя, коротко, шильдик, цена «от», «Записаться»),
 # ниже — описание слева и карточка с фото справа, таблица цен, фото, видео. «Записаться» открывает окно записи с этим тренером.
+# Фото в шапке — тренер лезет на стенде (горизонтальное; в CMS — отдельное поле «фото в действии»). Сейчас заглушки
+COACH_ACTION = {'Ольга Кузнецова': 'p-boulder.jpg', 'Анна Смирнова': 'p-boulder.jpg', 'Дмитрий Орлов': 'k2-first-2.jpg', 'Никита Павлов': 'k2-first-2.jpg', 'Сергей Волков': 'k2-first-2.jpg'}
 BOOK_PR = json.loads(html_mod.unescape(re.search(r'data-prices="([^"]+)"', BOOK).group(1)))
 def coach_page(c):
     n, r, q, bio = c[0], c[1], c[2], c[3]
@@ -1396,11 +1398,12 @@ def coach_page(c):
     text = ('<h2 id="about">О&nbsp;тренере</h2><p>%s</p><h2>Специализация</h2><p>%s</p><h2>С&nbsp;кем работает</h2><p>%s</p><h2>Достижения</h2><p>%s</p>' % (about, spec, who, ach))
     b = ('<article class="art itp itp--coach">\n<header class="art__head dark itp__head"><div class="wrap itp__hg"><div class="itp__ht">%s<div class="itp__tags">%s</div>'
          '<h1 class="d art__t">%s</h1><p class="art__lead">%s · %s</p>'
-         '<div class="itp__buy"><div class="itp__price"><span class="itp__from">Тренировка</span><b class="d">от&nbsp;%s</b></div><div class="itp__act">%s</div></div></div></div></header>\n'
+         '<div class="itp__buy"><div class="itp__price"><span class="itp__from">Тренировка</span><b class="d">от&nbsp;%s</b></div><div class="itp__act">%s</div></div></div>'
+         '<figure class="itp__hero"><img src="assets/img/%s" alt="Фото-заглушка: тренер на&nbsp;стене" fetchpriority="high"></figure></div></header>\n'
          '<div class="art__wrap wrap itp__wrap"><div class="art__body itp__body">%s</div>\n'
          '<aside class="itp__side"><div class="itp__card"><figure class="itp__poster itp__poster--coach"><img src="assets/img/%s" alt="Фото-заглушка: %s" loading="lazy"></figure>'
          '<b class="itp__name d">%s</b><div class="itp__tags itp__tags--s">%s</div>%s</div></aside></div></article>\n') % (
-        crumbs([('О нас', 'o-skalodrome.html'), ('Тренеры', 'trenery.html'), (nm, '')]), tags, n, r, q, rub(frm), btn(),
+        crumbs([('О нас', 'o-skalodrome.html'), ('Тренеры', 'trenery.html'), (nm, '')]), tags, n, r, q, rub(frm), btn(), COACH_ACTION.get(nm, 'k2-first-1.jpg'),
         text, coach_img(n), nm, n, tags, btn('btn btn--primary itp__go'))
     b += sec(sechead('Цены', 'Стоимость тренировок у&nbsp;тренера уровня «%s». Точную цену подскажет администратор.' % COACH_LVL[lvl]) + plist(rows) +
              '<div class="lp-center coach__go reveal">' + btn() + '</div>', 'prices')

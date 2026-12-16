@@ -1742,8 +1742,6 @@ a.cart__name:hover{color:var(--red)}
 .cfilter__empty[hidden]{display:none}
 
 /* ---------- Страница тренера (trener-*.html) ---------- */
-.itp--coach .itp__hg{grid-template-columns:1fr}
-.itp--coach .itp__ht{max-width:880px}
 .itp__tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .itp__tags .badge{background:rgba(255,255,255,.12);color:var(--white)}
 .itp__tags--s{margin:0}

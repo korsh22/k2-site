@@ -276,8 +276,13 @@
       cfCards.forEach(function (c) { var on = k === 'all' || c.dataset.cf.split(' ').indexOf(k) >= 0; c.hidden = !on; if (on) { n++; c.classList.add('in'); } });
       if (cfEmpty) cfEmpty.hidden = n > 0;
     };
-    cfBtns.forEach(function (b) { b.addEventListener('click', function () { cfShow(b.dataset.cf); }); });
-    var cfHash = location.hash.slice(1); if (cfHash && cfBtns.some(function (b) { return b.dataset.cf === cfHash; })) cfShow(cfHash);
+    // выбранный фильтр пишется в адрес (?f=kids), чтобы ссылкой можно было дать сразу нужный список
+    cfBtns.forEach(function (b) { b.addEventListener('click', function () {
+      var k = b.dataset.cf; cfShow(k);
+      if (history.replaceState) { var u = new URL(location.href); if (k === 'all') u.searchParams.delete('f'); else u.searchParams.set('f', k); u.hash = ''; history.replaceState(null, '', u); }
+    }); });
+    var cfStart = new URLSearchParams(location.search).get('f') || location.hash.slice(1);
+    if (cfStart && cfBtns.some(function (b) { return b.dataset.cf === cfStart; })) cfShow(cfStart);
   }
 
   /* ---------- Шаблоны «Товар» / «Мероприятие»: правая карточка липкая и всегда видна целиком — прилипает верхним краем
