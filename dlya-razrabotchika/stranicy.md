@@ -70,6 +70,7 @@
 | `vakansii.html` | Вакансии — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/vakansii.html) |
 | `video.html` | Видео — скалодром К2 | Посадочная услуги / раздела | [открыть](https://korsh22.github.io/k2-site/video.html) |
 | `vyezd-na-skaly.html` | Выезд на скалы — мероприятия скалодрома К2 | Мероприятие | [открыть](https://korsh22.github.io/k2-site/vyezd-na-skaly.html) |
+| `zaglushki.html` | Графика-заглушки — скалодром К2 | Образец «Графика-заглушки» (набор картинок) | [открыть](https://korsh22.github.io/k2-site/zaglushki.html) |
 | `zayavlenie-roditelej.html` | Заявление от родителей — скалодром К2 | Текстовая страница | [открыть](https://korsh22.github.io/k2-site/zayavlenie-roditelej.html) |
 | `blog/index.html` | Блог о скалолазании — скалодром К2 | Список статей | [открыть](https://korsh22.github.io/k2-site/blog/index.html) |
 | `blog/kak-ustroen-skalodrom-k2.html` | Как устроен скалодром К2 — блог скалодрома К2 | Статья блога | [открыть](https://korsh22.github.io/k2-site/blog/kak-ustroen-skalodrom-k2.html) |

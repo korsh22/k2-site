@@ -20,6 +20,7 @@ def template(name):
     if name.startswith('blog/'): return 'Статья блога' if name != 'blog/index.html' else 'Список статей'
     if name == 'shablon-uslugi.html': return 'Образец «Шаблон услуги» (14 блоков)'
     if name == 'obrazec-ceny.html': return 'Образец «Цены со скидкой» (старая / новая)'
+    if name == 'zaglushki.html': return 'Образец «Графика-заглушки» (набор картинок)'
     if name in ('korzina.html', 'spasibo.html'): return 'Корзина / оплата'
     if name == 'index.html': return 'Главная'
     return 'Посадочная услуги / раздела'

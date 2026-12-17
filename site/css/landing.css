@@ -1761,3 +1761,12 @@ a.cart__name:hover{color:var(--red)}
 .lp-coach__img .cbadge--trainer,.lp-coach__img .cbadge--pro{color:var(--white)}
 .itp__side.is-compact .itp__vars{grid-column:1/-1}
 .itp__side.is-compact .itp__tags--s{grid-column:1/-1}
+
+/* ---------- Витрина графики-заглушек (zaglushki.html) ---------- */
+.phg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.phg__i{margin:0;display:flex;flex-direction:column;gap:8px}
+.phg__i img{width:100%;height:auto;display:block;border-radius:var(--r-lg)}
+.phg__i figcaption{font-size:var(--t-small);color:var(--grey-600)}
+.phg__k{margin:40px 0 16px;font-weight:600}
+.phg--f{grid-template-columns:4fr 4fr 3fr 2.25fr;align-items:end}
+@media (max-width:760px){.phg,.phg--f{grid-template-columns:repeat(2,minmax(0,1fr))}}

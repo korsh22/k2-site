@@ -1380,7 +1380,9 @@ page('trenery.html', 'Тренеры — скалодром К2', 'Тренер�
 # ---------- Страница тренера (trener-*.html): шапка как у курса (имя, коротко, шильдик, цена «от», «Записаться»),
 # ниже — описание слева и карточка с фото справа, таблица цен, фото, видео. «Записаться» открывает окно записи с этим тренером.
 # Фото в шапке — тренер лезет на стенде (горизонтальное; в CMS — отдельное поле «фото в действии»). Сейчас заглушки
-COACH_ACTION = {'Ольга Кузнецова': 'p-boulder.jpg', 'Анна Смирнова': 'p-boulder.jpg', 'Дмитрий Орлов': 'k2-first-2.jpg', 'Никита Павлов': 'k2-first-2.jpg', 'Сергей Волков': 'k2-first-2.jpg'}
+# Пока фото нет — графика-заглушка «фигуры» (tools/placeholder_art.py)
+COACH_ACTION = {'Артём Соколов': 'ph/figury-1-h.svg', 'Максим Лебедев': 'ph/figury-2-h.svg', 'Илья Морозов': 'ph/figury-3-h.svg', 'Ольга Кузнецова': 'ph/figury-4-h.svg',
+                'Дмитрий Орлов': 'ph/figury-2-h.svg', 'Никита Павлов': 'ph/figury-3-h.svg', 'Сергей Волков': 'ph/figury-1-h.svg', 'Анна Смирнова': 'ph/figury-4-h.svg'}
 BOOK_PR = json.loads(html_mod.unescape(re.search(r'data-prices="([^"]+)"', BOOK).group(1)))
 def coach_page(c):
     n, r, q, bio = c[0], c[1], c[2], c[3]
@@ -1797,6 +1799,27 @@ body += _tpl_sec('2 · Карточка услуги, курса, пакета',
     offer('Цена со&nbsp;скидкой', ['старая цена заполнена'], '', price(9000, 10000, frm=False) + link_btn('Подробнее', '#kartochka', 'btn btn--primary'), dark=True)]), 'kartochka')
 page('obrazec-ceny.html', 'Образец: цены со скидкой — скалодром К2', 'Образец для разработчика: старая и новая цена в прайсе и в карточке.', body)
 _p = os.path.join(ROOT, 'obrazec-ceny.html'); _t = io.open(_p, encoding='utf-8').read()
+io.open(_p, 'w', encoding='utf-8').write(_t.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1))
+
+# ======================= ГРАФИКА-ЗАГЛУШКИ (витрина набора, noindex) =======================
+# Рисует tools/placeholder_art.py: 3 мотива × 4 рисунка × 4 формата, файлы site/assets/img/ph/*.svg
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import placeholder_art
+placeholder_art.build()
+PH_MOT = [('trassy', 'Трассы', 'Стена и&nbsp;цветные трассы-стрелки. Для обложек услуг, статей блога и&nbsp;мероприятий.'),
+          ('zacepki', 'Зацепки', 'Крупные разноцветные зацепки на&nbsp;светлом и&nbsp;тёмном фоне. Для товаров, цен и&nbsp;пустых мест.'),
+          ('figury', 'Фигуры', 'Плоские фигуры скалолазов на&nbsp;стене. Для тренеров (фото на&nbsp;стенде), детской секции и&nbsp;пробной тренировки.')]
+PH_FMT = [('h', '4:3 · шапки'), ('w', '16:9 · обложки'), ('v', '4:5 · карточки'), ('s', '9:16 · видео')]
+body = head([('Образцы', ''), ('Графика-заглушки', '')], 'Графика-заглушки',
+            'Пока фото не хватает, пустые места закрываем графикой в&nbsp;одном стиле: цвета сайта, три мотива, каждый рисунок в&nbsp;четырёх форматах. По&nbsp;мере появления фото&nbsp;— заменяем.')
+for i, (m, t, d) in enumerate(PH_MOT):
+    body += sec(sechead(t, d) +
+                '<div class="phg">' + ''.join('<figure class="phg__i"><img src="assets/img/ph/%s-%d-h.svg" alt="" loading="lazy"><figcaption>%s-%d</figcaption></figure>' % (m, n, m, n) for n in range(1, 5)) + '</div>'
+                '<p class="phg__k">Один рисунок в&nbsp;четырёх форматах</p><div class="phg phg--f">' + ''.join(
+                    '<figure class="phg__i phg__i--%s"><img src="assets/img/ph/%s-1-%s.svg" alt="" loading="lazy"><figcaption>%s</figcaption></figure>' % (k, m, k, c) for k, c in PH_FMT) + '</div>',
+                m, cls='lp-alt' if i % 2 else '')
+page('zaglushki.html', 'Графика-заглушки — скалодром К2', 'Набор графики-заглушек для сайта К2: трассы, зацепки, фигуры.', body)
+_p = os.path.join(ROOT, 'zaglushki.html'); _t = io.open(_p, encoding='utf-8').read()
 io.open(_p, 'w', encoding='utf-8').write(_t.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1))
 
 # ======================= МАГАЗИН =======================
