@@ -1815,7 +1815,7 @@ body = head([('Образцы', ''), ('Графика-заглушки', '')], '
 # Новый вариант — в стиле росписи на стене К2 (tools/mural_art.py): у каждой темы свои символы
 import mural_art
 mural_art.build()
-body += sec(sechead('Как на&nbsp;стене К2', 'Плоские угловатые фигуры, как в&nbsp;росписи в&nbsp;зале. Набор символов меняется по&nbsp;теме обложки, цвета и&nbsp;плотность общие.') +
+body += sec(sechead('Тёмный вариант', 'Тёмный фон (чёрный, синий, фиолетовый, зелёный), цветные фигуры по&nbsp;мотивам росписи в&nbsp;зале, кольца и&nbsp;шестигранники. Набор символов меняется по&nbsp;теме обложки.') +
             '<div class="phg">' + ''.join('<figure class="phg__i"><img src="assets/img/ph/stena-%s-h.svg" alt="" loading="lazy"><figcaption>%s · stena-%s</figcaption></figure>' % (k, v[0], k)
                                           for k, v in mural_art.THEMES.items()) + '</div>'
             '<p class="phg__k">Одна тема в&nbsp;четырёх форматах</p><div class="phg phg--f">' + ''.join(

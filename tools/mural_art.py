@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Заглушки в стиле росписи на стене К2: плоские угловатые фигуры «как из бумаги» —
-чёрные на тёплом светлом фоне и немного красного, жёлтого, голубого, зелёного.
+"""Заглушки по мотивам росписи на стене К2: угловатые фигуры «как из бумаги», тёмный фон (чёрный, тёмно-синий,
+тёмно-фиолетовый, тёмно-зелёный), цветные фигуры с мягкими градиентами, кольца и шестигранники.
 У каждой обложки своя тема: свой набор символов (скалы — гора, ёлка, костёр; дети — ладошка, звезда, сердце…),
 а фигуры, цвета и плотность общие — поэтому картинки разные, но одной серии.
 Файлы: site/assets/img/ph/stena-<тема>-<формат>.svg (h 4:3, w 16:9, v 4:5, s 9:16).
@@ -82,35 +82,68 @@ THEMES = {
 }
 
 
-def shape_svg(key, x, y, size, rot, color):
+# --- Тёмная версия (по просьбе Макса): тёмные фоны, цветные фигуры, мягкий контраст, лёгкие градиенты ---
+# Фон по теме: чёрный, тёмно-синий, тёмно-фиолетовый, тёмно-зелёный
+DARK = {'black': '#141416', 'navy': '#121a30', 'purple': '#1d1533', 'green': '#122520'}
+THEME_BG = {'skaly': 'green', 'deti': 'green', 'sorevn': 'purple', 'pervyj': 'navy', 'ofp': 'black', 'shop': 'black', 'blog': 'navy', 'sauna': 'purple'}
+# Градиенты фигур: коралл→малиновый, фиолетовый→синий, жёлтый→коралл, зелёный→бирюзовый, молочный→сиреневый
+GRAD = [('#F07A5F', '#C2416E'), ('#8B6CD6', '#4A5BC4'), ('#F2C14E', '#E8715A'), ('#4DB37E', '#2E8FA8'), ('#E9E1D3', '#A996D6')]
+# Фигуры как на рефе: концентрические шестигранники, кольца, полукруг
+SH['hexrings'] = (['STROKE6 ' + ''.join(poly(*ngon(50, 50, r, 6, .52)) for r in (47, 37, 27, 17))], INK, 30)
+SH['rings'] = (['STROKE6 ' + ''.join('M%d 50 A%d %d 0 1 1 %d 50 A%d %d 0 1 1 %d 50Z' % (50 - r, r, r, 50 + r, r, r, 50 - r) for r in (47, 37, 27))], INK, 0)
+SH['arcs'] = (['STROKE6 ' + ''.join('M%d 98 A%d %d 0 0 1 %d 98' % (50 - r, r, r, 50 + r) for r in (46, 36, 26))], INK, 90)
+SH['half'] = (['M4 60 A46 46 0 0 1 96 60Z'], INK, 180)
+SH['disc'] = ([poly(*ngon(50, 50, 48, 40))], INK, 0)
+FILL = ['hexrings', 'rings', 'half', 'disc', 'arcs']
+
+
+def shade(hexc, k):
+    c = [int(hexc[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#%02x%02x%02x' % tuple(min(255, max(0, int(v * k))) for v in c)
+
+
+def shape_svg(key, x, y, size, rot, color, bg):
     parts, _, _ = SH[key]
     k = size / 100
     out = []
     for p in parts:
         if p.startswith('!'):
-            out.append('<path d="%s" fill="%s"/>' % (p[1:], BG))
+            out.append('<path d="%s" fill="%s"/>' % (p[1:], bg))
         elif p.startswith('ROT'):
             out += ['<path d="%s" fill="%s" transform="rotate(%d 50 50)"/>' % (p[3:], color, a) for a in (0, 60, 120)]
+        elif p.startswith('STROKE6'):
+            out.append('<path d="%s" fill="none" stroke="%s" stroke-width="5"/>' % (p[8:], color))
         elif p.startswith('STROKE'):
             out.append('<path d="%s" fill="none" stroke="%s" stroke-width="10" stroke-linejoin="miter"/>' % (p[7:], color))
         else:
             out.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % (p, color))
-    return '<g transform="translate(%.0f %.0f) rotate(%d) scale(%.3f) translate(-50 -50)">%s</g>' % (x, y, rot, k, ''.join(out))
+    return '<g transform="translate(%.0f %.0f) rotate(%d) scale(%.3f) translate(-50 -50)" opacity="%s">%s</g>' % (
+        x, y, rot, k, '.92', ''.join(out))
 
 
 def compose(theme, w, h, seed=0):
     rnd = random.Random(sum(map(ord, theme)) * 31 + seed)
+    bg = DARK[THEME_BG[theme]]
     keys = THEMES[theme][1]
     u = min(w, h)
-    # мало, но крупно и плотно — как на стене; мелочь только заполняет щели
-    sizes = [.66, .46, .4, .34, .3, .27, .24, .22, .2, .18, .17, .16, .15, .14]
+    defs = ''.join('<linearGradient id="g%d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % (i, a, b)
+                   for i, (a, b) in enumerate(GRAD))
+    # фон: крупные тёмные плоскости чуть светлее фона — глубина, как на рефе
+    back = '<rect width="%d" height="%d" fill="%s"/>' % (w, h, bg)
+    for _ in range(4):
+        x, y, r = rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(.35, .6) * max(w, h)
+        a0 = rnd.uniform(0, math.tau)
+        pts = [(x + r * math.cos(a0 + t), y + r * math.sin(a0 + t)) for t in (0, 2.2, 4.1)]
+        back += '<path d="%s" fill="%s"/>' % (poly(*[(round(a), round(b)) for a, b in pts]), shade(bg, rnd.uniform(1.25, 1.6)))
+    sizes = [.62, .44, .38, .32, .28, .25, .22, .2, .18, .16, .15, .14]
     placed, out = [], []
-    used_acc = set()
+    gi = rnd.randrange(len(GRAD))
+    si = 0
     for i, sz in enumerate(sizes):
         S = sz * u * (1 + .1 * rnd.random())
         r = S * .5
         for _ in range(1500):
-            if i == 0:  # главная фигура — ближе к центру
+            if i == 0:
                 x, y = rnd.uniform(.3, .7) * w, rnd.uniform(.3, .7) * h
             else:
                 x, y = rnd.uniform(.02, .98) * w, rnd.uniform(.02, .98) * h
@@ -119,17 +152,15 @@ def compose(theme, w, h, seed=0):
         else:
             continue
         placed.append((x, y, r))
-        key = keys[i % len(keys)]
-        col, maxrot = SH[key][1], SH[key][2]
-        if col != INK:
-            if col in used_acc and rnd.random() < .6:
-                col = INK  # один цвет — не больше пары раз: как на стене, цветных фигур немного
-            used_acc.add(col)
-        out.append(shape_svg(key, x, y, S, rnd.uniform(-maxrot, maxrot), col))
-    # если на картинке нет цвета — красим одну чёрную фигуру
-    if not used_acc and out:
-        out[1] = out[1].replace('fill="%s"' % INK, 'fill="%s"' % rnd.choice(ACCENTS))
-    return '<rect width="%d" height="%d" fill="%s"/>%s' % (w, h, BG, ''.join(out))
+        # смысловые символы темы чередуются с геометрией рефа (кольца, шестигранники, полукруги)
+        if i % 3 == 2:
+            key = FILL[(i // 3) % len(FILL)]
+        else:
+            key = keys[si % len(keys)]; si += 1
+        maxrot = SH[key][2]
+        gi = (gi + 1 + rnd.randrange(2)) % len(GRAD)
+        out.append(shape_svg(key, x, y, S, rnd.uniform(-maxrot, maxrot), 'url(#g%d)' % gi, bg))
+    return '<defs>%s</defs>%s%s' % (defs, back, ''.join(out))
 
 
 def build():
