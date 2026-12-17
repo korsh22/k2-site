@@ -1812,6 +1812,15 @@ PH_MOT = [('trassy', 'Трассы', 'Стена и&nbsp;цветные трас
 PH_FMT = [('h', '4:3 · шапки'), ('w', '16:9 · обложки'), ('v', '4:5 · карточки'), ('s', '9:16 · видео')]
 body = head([('Образцы', ''), ('Графика-заглушки', '')], 'Графика-заглушки',
             'Пока фото не хватает, пустые места закрываем графикой в&nbsp;одном стиле: цвета сайта, три мотива, каждый рисунок в&nbsp;четырёх форматах. По&nbsp;мере появления фото&nbsp;— заменяем.')
+# Новый вариант — в стиле росписи на стене К2 (tools/mural_art.py): у каждой темы свои символы
+import mural_art
+mural_art.build()
+body += sec(sechead('Как на&nbsp;стене К2', 'Плоские угловатые фигуры, как в&nbsp;росписи в&nbsp;зале. Набор символов меняется по&nbsp;теме обложки, цвета и&nbsp;плотность общие.') +
+            '<div class="phg">' + ''.join('<figure class="phg__i"><img src="assets/img/ph/stena-%s-h.svg" alt="" loading="lazy"><figcaption>%s · stena-%s</figcaption></figure>' % (k, v[0], k)
+                                          for k, v in mural_art.THEMES.items()) + '</div>'
+            '<p class="phg__k">Одна тема в&nbsp;четырёх форматах</p><div class="phg phg--f">' + ''.join(
+                '<figure class="phg__i"><img src="assets/img/ph/stena-skaly-%s.svg" alt="" loading="lazy"><figcaption>%s</figcaption></figure>' % (k, c) for k, c in PH_FMT) + '</div>', 'stena')
+body += sec(sechead('Первый вариант', 'Трассы, зацепки и&nbsp;фигуры&nbsp;— для сравнения.'), 'old', cls='lp-alt')
 for i, (m, t, d) in enumerate(PH_MOT):
     body += sec(sechead(t, d) +
                 '<div class="phg">' + ''.join('<figure class="phg__i"><img src="assets/img/ph/%s-%d-h.svg" alt="" loading="lazy"><figcaption>%s-%d</figcaption></figure>' % (m, n, m, n) for n in range(1, 5)) + '</div>'
