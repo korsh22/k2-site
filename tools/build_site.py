@@ -11,7 +11,7 @@ from typograph import process as typograph
 from chrome import ROOT, VER, MAIN, parts
 
 P = parts(0)
-BOOK = re.search(r'<!-- ЕДИНАЯ форма бронирования.*?</dialog>', io.open(os.path.join(ROOT, 'pervyj-raz.html'), encoding='utf-8').read(), re.S).group(0)
+BOOK = re.search(r'<!-- Запись на пробную с калькулятором.*?</dialog>', io.open(os.path.join(ROOT, 'pervyj-raz.html'), encoding='utf-8').read(), re.S).group(0)
 TIP = '<div class="tip" id="tip" role="tooltip" aria-hidden="true"><b class="tip__t"></b><span class="tip__d"></span></div>'
 
 def ico(path): return '<svg class="ico" viewBox="0 0 24 24">%s</svg>' % path

@@ -339,7 +339,7 @@ body = body % {
     'GAL': gal(GAL),
 }
 
-BOOK = '''<!-- ЕДИНАЯ форма бронирования с калькулятором. Цены — data-атрибуты (в MODX из прайса), оплата — переход в банк (подключит разработчик) -->
+BOOK = '''<!-- Запись на пробную с калькулятором: заявка менеджеру (адрес — data-action формы). Цены — data-prices (в CMS из прайса). Онлайн-оплату вернём, когда подключим расписание -->
 <dialog class="modal book" id="book" aria-labelledby="book-t" data-prices="{&quot;instructor&quot;: {&quot;name&quot;: &quot;Инструктор&quot;, &quot;group&quot;: null, &quot;personal&quot;: 4500, &quot;extra&quot;: 2500}, &quot;trainer&quot;: {&quot;name&quot;: &quot;Тренер&quot;, &quot;group&quot;: 1800, &quot;personal&quot;: 5000, &quot;extra&quot;: 2500}, &quot;pro&quot;: {&quot;name&quot;: &quot;Тренер PRO&quot;, &quot;group&quot;: 2300, &quot;personal&quot;: 5500, &quot;extra&quot;: 2800}}">
   <div class="modal__card book__card">
     <form class="cform cform--modal book__form" novalidate>
@@ -378,14 +378,23 @@ BOOK = '''<!-- ЕДИНАЯ форма бронирования с кальку�
           <div class="book__rows"></div>
           <div class="book__total"><span>Итого</span><b class="book__total-v">1&nbsp;800&nbsp;₽</b></div>
         </div>
-        <button class="btn btn--primary cform__go" type="submit">Добавить в&nbsp;корзину</button>
-        <p class="book__note">Контакты и&nbsp;оплата&nbsp;— в&nbsp;корзине. Запись подтвердим звонком или сообщением.</p>
+        <div class="field"><input id="b-name" name="name" type="text" autocomplete="given-name" placeholder=" " required><label for="b-name">Имя</label><span class="field__err">Как к&nbsp;вам обращаться?</span></div>
+        <div class="cform__row">
+          <div class="field"><input id="b-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder=" " required><label for="b-phone">Телефон</label><span class="field__err">Проверьте номер&nbsp;— нужно 10&nbsp;цифр после +7</span></div>
+          <div class="field"><input id="b-mail" name="email" type="email" autocomplete="email" placeholder=" " required><label for="b-mail">Email</label><span class="field__err">Проверьте адрес почты</span></div>
+        </div>
+        <div class="cform__agree">
+          <label class="agree"><input type="checkbox" name="agree" required><span class="agree__box"></span><span>Согласен на&nbsp;<a href="politika-personalnyh-dannyh.html">обработку персональных данных</a> и&nbsp;с&nbsp;<a href="dogovor-oferty.html">договором оферты</a></span></label>
+          <span class="field__err field__err--agree">Нужно согласие, чтобы отправить заявку</span>
+        </div>
+        <input type="hidden" name="what" value="Пробная тренировка"><input type="hidden" name="adults"><input type="hidden" name="kids"><input type="hidden" name="coach"><input type="hidden" name="total">
+        <button class="btn btn--primary cform__go" type="submit">Отправить заявку</button>
+        <p class="book__note">С&nbsp;вами свяжется менеджер для оплаты и&nbsp;согласования расписания</p>
       </div>
       <div class="cform__done" aria-live="polite" hidden>
         <svg class="done__ic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M19 33l9 9 17-19"/></svg>
-        <h3 class="cform__t">Почти готово</h3>
+        <h3 class="cform__t">Заявка отправлена</h3>
         <p class="cform__s done__msg"></p>
-        <p class="book__demo">Демо-версия: переход в&nbsp;банк подключит разработчик.</p>
         <button class="btn btn--sec js-book-close" type="button">Закрыть</button>
       </div>
     </form>

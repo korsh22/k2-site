@@ -5,7 +5,7 @@
 
 ## 1. Заявки из форм
 
-- Принять POST (FormData) с адреса из `data-action` формы: `name`, `phone`, `topic`, `what`, `via`, `msg`, `agree`.
+- Принять POST (FormData) с адреса из `data-action` формы: `name`, `phone`, `topic`, `other`, `what`, `via`, `msg`, `agree`; у пробной ещё `email`, `type`, `level`, `coach`, `adults`, `kids`, `date`, `time`, `total` (см. [04-formy.md](../tz/04-formy.md)).
 - Сохранить заявку и отправить в CRM / на почту / в Telegram администратору.
 - Ответ `200` — форма показывает «Заявка отправлена»; любой другой — сообщение об ошибке.
 - Защита от спама: скрытое поле-ловушка или капча на сервере, ограничение частоты.

@@ -1148,6 +1148,9 @@ html.has-cur.lb-open button{cursor:pointer!important}
 .field--msg{display:none}
 .modal.is-review .field--msg{display:block}
 .modal.is-review .cform__set{display:none}
+/* «Другое» в окне заявки: поле появляется при выборе этого варианта */
+.field--other[hidden],.modal.is-review .field--other,.modal.is-job .field--other{display:none}
+.field.field--other textarea{min-height:88px}
 .field textarea{width:100%;min-height:120px;padding:26px 18px 10px;border-radius:var(--r-md);border:1.5px solid var(--stone-300);background:var(--white);color:var(--graphite);font:500 var(--t-body)/var(--l-body) var(--font-text);outline:0;resize:vertical;transition:border-color .2s}
 .field textarea:hover{border-color:var(--stone-500)}
 .field textarea:focus{border-color:var(--graphite)}

@@ -178,7 +178,7 @@
 .book__total{display:flex;justify-content:space-between;align-items:baseline;padding-top:8px;border-top:1px solid var(--grey-100)}
 .book__total span{font:500 var(--t-label)/1 var(--font-text)}
 .book__total-v{font:700 var(--t-h4)/1 var(--font-display)}
-.book__note,.book__demo{font-size:var(--t-caption);line-height:var(--l-caption);color:var(--grey-600);text-align:center}
+.book__note{font-size:var(--t-caption);line-height:var(--l-caption);color:var(--grey-600);text-align:center}
 .book .cform__go{align-self:stretch}
 
 /* ---------- Адаптив ---------- */

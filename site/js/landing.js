@@ -1,11 +1,17 @@
 /* Скалодром К2 — посадочные страницы: бронирование с калькулятором, окно заявки, галерея,
    словарик, липкое меню разделов, плавающая кнопка записи, видео. Общие шапка/меню/загруженность — в blog.js */
+/* Защита: каждый блок страницы запускается отдельно. Блока нет на странице — его скрипт пропускается;
+   ошибка внутри одного блока пишется в консоль и не останавливает остальные. Новый блок — тоже в K2block(…) */
+window.K2block = window.K2block || function (name, fn) { try { fn(); } catch (e) { if (window.console) console.error('K2: блок «' + name + '»', e); } };
 (function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+  // безопасные помощники: если элемента нет на странице — ничего не делают
+  var on = function (el, ev, fn, opt) { if (el) el.addEventListener(ev, fn, opt); };
+  var put = function (el, t) { if (el) el.textContent = t; };
 
   /* ---------- Поля форм: маска телефона, проверка ---------- */
   function phoneMask(phone) {
@@ -24,45 +30,64 @@
       if (d.length === 10) phone.parentNode.classList.remove('is-bad');
     });
   }
+  // Проверяем только те поля, которые есть в форме: скрытое в CMS поле отправке не мешает
   function validate(form) {
-    var name = $('[name="name"]', form), phone = $('[name="phone"]', form), agree = $('[name="agree"]', form);
-    var okName = !!name.value.trim(), okPhone = phone.value.replace(/\D/g, '').length === 11;
-    name.parentNode.classList.toggle('is-bad', !okName);
-    phone.parentNode.classList.toggle('is-bad', !okPhone);
-    $('.field__err--agree', form).classList.toggle('is-on', !agree.checked);
-    if (okName && okPhone && agree.checked) return true;
+    var bad = null, agree = $('[name="agree"]', form), err = $('.field__err--agree', form);
+    var mark = function (el, ok) { if (!el) return; var good = ok(el.value); el.parentNode.classList.toggle('is-bad', !good); if (!good && !bad) bad = el; };
+    mark($('[name="name"]', form), function (v) { return !!v.trim(); });
+    mark($('[name="phone"]', form), function (v) { return v.replace(/\D/g, '').length === 11; });
+    mark($('[name="email"]', form), function (v) { return /^\S+@\S+\.\S+$/.test(v.trim()); });
+    if (err) err.classList.toggle('is-on', !!agree && !agree.checked);
+    if (agree && !agree.checked && !bad) bad = agree;
+    if (!bad) return true;
     form.classList.remove('is-shake'); void form.offsetWidth; form.classList.add('is-shake');
-    (!okName ? name : !okPhone ? phone : agree).focus();
+    bad.focus();
     return false;
   }
-  function showDone(form, msg) {
-    $('.done__msg', form).textContent = msg;
-    form.classList.add('is-sent');
-    var done = $('.cform__done', form); done.hidden = false;
-    var ic = $('.done__ic', done); ic.replaceWith(ic.cloneNode(true));
+  var helloOf = function (form) { var n = $('[name="name"]', form); n = n ? n.value.trim() : ''; return n ? n + ', спасибо! ' : 'Спасибо! '; };
+  // «Как удобнее связаться» → текст ответа
+  var howOf = function (form) {
+    var via = $('[name="via"]:checked', form);
+    return { call: 'Перезвоним', tg: 'Напишем в\u00a0Telegram', max: 'Напишем в\u00a0Max', wa: 'Напишем в\u00a0WhatsApp' }[via ? via.value : 'call'];
+  };
+  // Вид формы по выбранному: ползунок способа связи и текстовое поле у варианта «Другое»
+  function syncForm(form) {
+    var seg = $('.seg', form), box = $('.field--other', form), o = $('[name="topic"][value="other"]', form);
+    if (seg) $$('input', seg).forEach(function (inp, i) { if (inp.checked) seg.style.setProperty('--i', i); });
+    if (box) { box.hidden = !(o && o.checked); $$('textarea', box).forEach(function (t) { t.disabled = box.hidden; }); }
   }
-  function resetForm(form) { form.reset(); form.classList.remove('is-sent'); $('.cform__done', form).hidden = true; var seg = $('.seg', form); if (seg) seg.style.setProperty('--i', 0); }
+  function showDone(form, msg) {
+    put($('.done__msg', form), msg);
+    form.classList.add('is-sent'); form.scrollTop = 0;
+    var done = $('.cform__done', form), ic = $('.done__ic', form);
+    if (done) done.hidden = false;
+    if (ic) ic.replaceWith(ic.cloneNode(true));
+  }
+  function resetForm(form) { form.reset(); form.classList.remove('is-sent'); var done = $('.cform__done', form); if (done) done.hidden = true; syncForm(form); }
   // Отправка: если у формы есть data-action (обработчик FormIt / AjaxForm в MODX) — шлём туда; иначе демо
   function send(form, ok) {
     var action = form.dataset.action, fail = $('.cform__fail', form);
     if (fail) fail.remove();
     if (!action) { ok(); return; }
-    var go = $('.cform__go', form); go.disabled = true;
+    var go = $('.cform__go', form) || {}; go.disabled = true;
     fetch(action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (r) { if (!r.ok) throw r; ok(); })
       .catch(function () {
         var p = document.createElement('p'); p.className = 'cform__fail'; p.setAttribute('role', 'alert');
         p.textContent = 'Не\u00a0получилось отправить заявку. Позвоните нам или\u00a0попробуйте ещё раз.';
-        go.insertAdjacentElement('afterend', p);
+        if (go.insertAdjacentElement) go.insertAdjacentElement('afterend', p); else form.appendChild(p);
       })
       .then(function () { go.disabled = false; });
   }
   $$('form.cform').forEach(function (form) {
-    var phone = $('[name="phone"]', form), name = $('[name="name"]', form), agree = $('[name="agree"]', form);
-    if (form.hasAttribute('data-own') || !phone || !name || !agree) return;  // корзина и окно пробной — со своей логикой
-    phoneMask(phone);
-    name.addEventListener('input', function () { if (name.value.trim()) name.parentNode.classList.remove('is-bad'); });
-    agree.addEventListener('change', function () { if (agree.checked) $('.field__err--agree', form).classList.remove('is-on'); });
+    if (form.hasAttribute('data-own')) return;  // корзина — со своей логикой
+    var phone = $('[name="phone"]', form), name = $('[name="name"]', form), mail = $('[name="email"]', form), agree = $('[name="agree"]', form);
+    if (phone) phoneMask(phone);
+    on(name, 'input', function () { if (name.value.trim()) name.parentNode.classList.remove('is-bad'); });
+    on(mail, 'input', function () { mail.parentNode.classList.remove('is-bad'); });
+    on(agree, 'change', function () { var err = $('.field__err--agree', form); if (agree.checked && err) err.classList.remove('is-on'); });
+    $$('[name="topic"], [name="via"]', form).forEach(function (r) { r.addEventListener('change', function () { syncForm(form); }); });
+    syncForm(form);
   });
 
   /* ---------- Окна (dialog): открыть / закрыть ---------- */
@@ -78,9 +103,10 @@
   }
 
   /* ---------- Окно «Оставить заявку» ---------- */
+  K2block('Окно «Оставить заявку»', function () {
   var join = $('#join');
-  if (join && join.showModal) {
-    var jForm = $('form', join), jT = $('#join-t'), jTitle = jT.innerHTML;
+  if (join && join.showModal && $('form', join)) {
+    var jForm = $('form', join), jT = $('#join-t') || document.createElement('b'), jTitle = jT.innerHTML;
     var jS = $('.cform__s', join), jSub = jS ? jS.innerHTML : '';
     var J = setupDialog(join, function () { if (jForm.classList.contains('is-sent')) resetForm(jForm); });
     $$('.js-join').forEach(function (b) {
@@ -94,24 +120,26 @@
         if (goTxt) { if (!goTxt.k2orig) goTxt.k2orig = goTxt.textContent; goTxt.textContent = review ? 'Отправить отзыв' : goTxt.k2orig; }
         jT.innerHTML = b.dataset.joinTitle || jTitle;
         if (jS) jS.innerHTML = job ? 'Вакансия: <b class="cform__job"></b><br>Оставьте телефон — перезвоним и расскажем подробнее' : review ? 'Расскажите, как вам у нас. Оставьте телефон — если нужно, администратор ответит' : jSub;
-        if (job) $('.cform__job', join).textContent = job;
+        if (job) put($('.cform__job', join), job);
         var what = $('[name="what"]', join); if (what) what.value = job ? 'Отклик на вакансию: ' + job : review ? 'Отзыв' : jT.textContent; // в заявке видно, откуда её отправили
         var t = !job && !review && b.dataset.joinTopic && $('[name="topic"][value="' + b.dataset.joinTopic + '"]', join);
         if (t) t.checked = true;
-        J.open();
+        syncForm(jForm); J.open();
       });
     });
     $$('.js-join-close', join).forEach(function (b) { b.addEventListener('click', J.close); });
     jForm.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!validate(jForm)) return;
-      var who = $('[name="name"]', jForm).value.trim();
-      send(jForm, function () { showDone(jForm, who + (join.classList.contains('is-review') ? ', спасибо за отзыв! Нам важно каждое мнение.' : join.classList.contains('is-job') ?', спасибо за отклик! Перезвоним и расскажем о вакансии.' : ', спасибо! Перезвоним в рабочее время и поможем выбрать формат.')); });
+      var text = join.classList.contains('is-review') ? 'Отзыв получили, нам важно каждое мнение.' : join.classList.contains('is-job') ? 'Перезвоним и\u00a0расскажем о\u00a0вакансии.' : howOf(jForm) + ' в\u00a0рабочее время и\u00a0поможем выбрать формат.';
+      send(jForm, function () { showDone(jForm, helloOf(jForm) + text); });
     });
   }
+  });
 
   /* ---------- Тренер: клик по карточке (или Enter / пробел) — окно с описанием ----------
      Описание — скрытый блок .lp-coach__bio внутри карточки; на время показа его содержимое переезжает в окно (кнопки сохраняют обработчики) */
+  K2block('Тренер', function () {
   var coachCards = $$('.js-coach');
   if (coachCards.length && window.HTMLDialogElement) {
     var cm = document.createElement('dialog');
@@ -145,45 +173,48 @@
       c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cmOpen(c); } });
     });
   }
+  });
 
   /* ---------- Окно «Где оставить отзыв» (страница «Отзывы»): Яндекс Карты, 2ГИС, Google ---------- */
+  K2block('Окно «Где оставить отзыв»', function () {
   var rv = $('#rv');
   if (rv && rv.showModal) {
     var RVD = setupDialog(rv);
     $$('.js-rv').forEach(function (b) { b.addEventListener('click', RVD.open); });
-    $('.rv__x', rv).addEventListener('click', RVD.close);
+    on($('.rv__x', rv), 'click', RVD.close);
     $$('.rv__i', rv).forEach(function (a) { a.addEventListener('click', function () { RVD.close(); }); });
   }
+  });
 
   /* ---------- Форма заявки в блоке «Нужно связаться с нами?» ---------- */
+  K2block('Форма заявки в блоке «Нужно связаться с нами?»', function () {
   $$('form.cform').forEach(function (form) {
     if (form.closest('dialog') || form.hasAttribute('data-own')) return;
-    var seg = $('.seg', form);
-    if (seg) $$('input', seg).forEach(function (inp, i) { inp.addEventListener('change', function () { seg.style.setProperty('--i', i); }); });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!validate(form)) return;
-      var via = $('[name="via"]:checked', form);
-      var how = { call: 'Перезвоним', tg: 'Напишем в\u00a0Telegram', max: 'Напишем в\u00a0Max', wa: 'Напишем в\u00a0WhatsApp' }[via ? via.value : 'call'];
-      send(form, function () { showDone(form, $('[name="name"]', form).value.trim() + ', спасибо! ' + how + ' в\u00a0рабочее время\u00a0— подберём тренировку.'); });
+      send(form, function () { showDone(form, helloOf(form) + howOf(form) + ' в\u00a0рабочее время\u00a0— подберём тренировку.'); });
     });
     var again = $('.js-again', form);
-    if (again) again.addEventListener('click', function () { resetForm(form); $('[name="name"]', form).focus(); });
+    if (again) again.addEventListener('click', function () { resetForm(form); var n = $('[name="name"]', form); if (n) n.focus(); });
+  });
   });
 
-  /* ---------- ЕДИНАЯ форма бронирования пробной тренировки с калькулятором ----------
+  /* ---------- Запись на пробную тренировку: форма с калькулятором ----------
      Цены — JSON в data-prices у #book (из прайса): уровень → {name, group (за участника), personal (за 1 участника), extra (доплата за каждого следующего)}.
      group: null — у этого уровня нет групповых (инструктор — только персонально).
      Персонально: personal + extra × (участников − 1), до 3 участников. В группе: group × участников, до 8.
-     После выбора — позиция уходит в корзину; оплата — в корзине (переход в банк подключит разработчик). */
+     Отправка — заявка менеджеру (data-action формы): what, type, level, coach, adults, kids, date, time, total, name, phone, email, agree.
+     Онлайн-оплату вернём, когда подключим расписание: тогда вместо send() — K2Cart.add() и переход в корзину (прежний вариант — в истории git). */
+  K2block('Запись на пробную', function () {
   var book = $('#book');
-  if (book && book.showModal) {
+  if (book && book.showModal && $('form', book)) {
     var bForm = $('form', book);
     var LIMIT = { group: { min: 1, max: 8, t: 'В группе — до 8 человек' }, personal: { min: 1, max: 3, t: 'Персонально — от 1 до 3 участников' } };
     var PR = {}; try { PR = JSON.parse(book.dataset.prices || '{}'); } catch (e) { PR = {}; }
     var cnt = { adults: 1, kids: 0 }, coach = '', coachLvl = '';
     var rub = function (n) { return n == null ? '[____]&nbsp;₽' : n.toLocaleString('ru-RU') + '&nbsp;₽'; };
-    var type = function () { return $('[name="type"]:checked', bForm).value; };
+    var type = function () { var t = $('[name="type"]:checked', bForm); return t ? t.value : 'personal'; };
     var level = function () { var l = $('[name="level"]:checked', bForm); return l ? l.value : 'trainer'; };
     var plural = function (n, a, b, c) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
     var calc = function () {  // { sum, rows } для текущего выбора
@@ -200,8 +231,10 @@
       var lv = level(), P = PR[lv] || {};
       // у уровня без групповых — только персонально
       var gIn = $('[name="type"][value="group"]', bForm), noGroup = P.group == null;
-      gIn.disabled = noGroup; gIn.closest('.book__type').classList.toggle('is-off', noGroup);
-      if (noGroup && gIn.checked) $('[name="type"][value="personal"]', bForm).checked = true;
+      if (gIn) {
+        gIn.disabled = noGroup; gIn.closest('.book__type').classList.toggle('is-off', noGroup);
+        var pIn = $('[name="type"][value="personal"]', bForm); if (noGroup && gIn.checked && pIn) pIn.checked = true;
+      }
       var note = $('.book__lvl-note', bForm); if (note) note.hidden = !noGroup;
       var t = type(), L = LIMIT[t];
       // в группе — только взрослые; дети в группе — через детскую секцию (отдельная форма)
@@ -215,19 +248,21 @@
       if (total < L.min) { cnt.adults = L.min; total = cnt.adults + cnt.kids; }
       $$('.book__count', bForm).forEach(function (row) {
         var k = row.dataset.k, v = cnt[k];
-        $('.step__v', row).textContent = v;
-        $('[data-d="-1"]', row).disabled = k === 'adults' ? (v <= 0 || total <= L.min) : v <= 0;
-        $('[data-d="1"]', row).disabled = total >= L.max;
+        var minus = $('[data-d="-1"]', row), plus = $('[data-d="1"]', row);
+        put($('.step__v', row), v);
+        if (minus) minus.disabled = k === 'adults' ? (v <= 0 || total <= L.min) : v <= 0;
+        if (plus) plus.disabled = total >= L.max;
       });
-      $('.book__limit', bForm).textContent = L.t;
+      put($('.book__limit:not(.book__lvl-note)', bForm), L.t);
       // цена «от» у каждого уровня — для выбранного формата
       $$('[name="level"]', bForm).forEach(function (r) {
         var p = PR[r.value] || {}, v = t === 'group' ? p.group : p.personal, s = $('small', r.closest('.book__type'));
         if (s) s.innerHTML = t === 'group' && v == null ? 'только персонально' : 'от ' + rub(v);
       });
       var C = calc();
-      $('.book__rows', bForm).innerHTML = C.rows.map(function (r) { return '<div><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('');
-      $('.book__total-v', bForm).innerHTML = rub(C.sum);
+      var rowsBox = $('.book__rows', bForm), totalBox = $('.book__total-v', bForm);
+      if (rowsBox) rowsBox.innerHTML = C.rows.map(function (r) { return '<div><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('');
+      if (totalBox) totalBox.innerHTML = rub(C.sum);
     };
     $$('.step__b', bForm).forEach(function (b) {
       b.addEventListener('click', function () { var k = b.closest('.book__count').dataset.k; cnt[k] = Math.max(0, cnt[k] + +b.dataset.d); recalc(); });
@@ -243,7 +278,7 @@
         if (b.dataset.bookLevel) { var lr = $('[name="level"][value="' + b.dataset.bookLevel + '"]', bForm); if (lr) lr.checked = true; }
         coach = b.dataset.bookCoach || ''; coachLvl = b.dataset.bookLevel || '';  // запись к конкретному тренеру (страница тренера)
         var cEl = $('.book__coach', bForm);
-        if (!cEl) { cEl = document.createElement('p'); cEl.className = 'book__coach'; $('.cform__top', bForm).appendChild(cEl); }
+        if (!cEl) { cEl = document.createElement('p'); cEl.className = 'book__coach'; ($('.cform__top', bForm) || bForm).appendChild(cEl); }
         cEl.textContent = coach ? 'Тренер: ' + coach : ''; cEl.hidden = !coach;
         recalc(); B.open();
       });
@@ -251,22 +286,17 @@
     $$('.js-book-close', book).forEach(function (b) { b.addEventListener('click', B.close); });
     bForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!window.K2Cart) return;
-      var C = calc(); if (C.sum == null) return;
-      var dv = $('[name="date"]', bForm).value, tv = $('[name="time"]', bForm).value;
-      var who = [cnt.adults ? 'взрослых: ' + cnt.adults : '', cnt.kids ? 'детей: ' + cnt.kids : ''].filter(Boolean).join(', ');
-      var params = ['Формат: ' + (C.t === 'group' ? 'в группе' : 'персонально'), 'Проводит: ' + (C.P.name || '') + (coach ? ' — ' + coach : ''), 'Участники: ' + who,
-                    'Дата: ' + (dv ? dv.split('-').reverse().join('.') : 'подберём с администратором'), 'Время: ' + (tv || 'любое')];
-      var page = location.pathname.split('/').pop() || 'pervyj-raz.html';
-      if (C.t === 'group') K2Cart.add({ id: 'trial-group-' + level(), kind: 'training', name: 'Пробная тренировка в группе', img: 'k2-first-3.jpg', url: page, params: params, unit: 'за участника', price: C.P.group, max: LIMIT.group.max }, C.n);
-      else K2Cart.add({ id: 'trial-personal-' + level() + '-' + C.n, kind: 'training', name: 'Персональная пробная тренировка', img: 'k2-first-3.jpg', url: page, params: params, unit: 'за тренировку', price: C.sum, max: 3 }, 1);
-      B.close();
-      window.location.href = 'korzina.html';
+      if (!validate(bForm)) return;
+      var C = calc(), fill = { adults: cnt.adults, kids: cnt.kids, coach: coach, total: C.sum == null ? '' : C.sum };
+      Object.keys(fill).forEach(function (k) { var i = $('[name="' + k + '"]', bForm); if (i) i.value = fill[k]; });
+      send(bForm, function () { showDone(bForm, helloOf(bForm) + 'С\u00a0вами свяжется менеджер для\u00a0оплаты и\u00a0согласования расписания.'); });
     });
     recalc();
   }
+  });
 
   /* ---------- Тренеры (trenery.html): фильтр по уровню и «для кого». Кнопки .js-cf (data-cf), карточки [data-cf] — уровень и для кого через пробел ---------- */
+  K2block('Тренеры', function () {
   var cfBtns = $$('.js-cf');
   if (cfBtns.length) {
     var cfCards = $$('.lp-coach[data-cf]'), cfEmpty = $('.cfilter__empty');
@@ -284,10 +314,12 @@
     var cfStart = new URLSearchParams(location.search).get('f') || location.hash.slice(1);
     if (cfStart && cfBtns.some(function (b) { return b.dataset.cf === cfStart; })) cfShow(cfStart);
   }
+  });
 
   /* ---------- Шаблоны «Товар» / «Мероприятие»: правая карточка липкая и всегда видна целиком — прилипает верхним краем
      сразу под шапкой (шапка прячется при листании вниз — карточка поднимается к верху экрана).
      Не помещается на невысоком экране — компактный вид (.is-compact: афиша-миниатюра рядом с названием), затем .is-tight (без фактов), .is-min (без мессенджеров) ---------- */
+  K2block('Шаблоны «Товар» / «Мероприятие»', function () {
   var itpSide = $('.itp__side');
   if (itpSide) {
     var itpWide = window.matchMedia('(min-width: 1041px)'), itpHd = $('#hdr');
@@ -303,12 +335,14 @@
     itpFit(); window.addEventListener('resize', itpFit); window.addEventListener('load', itpFit);
     if (itpHd && window.MutationObserver) new MutationObserver(itpTop).observe(itpHd, { attributes: true, attributeFilter: ['class'] });
   }
+  });
 
   /* ---------- Форма «Покупка услуги» / «Запись на мероприятие» (шаблоны «Товар» и «Мероприятие») ----------
      Данные берутся из data-атрибутов .itp: kind (product|event), name, img, meta (дата или цена), price, who (adults|kids), max.
      Покупка: взрослые × цена, ФИО, телефон, почта → «Оплатить» (переход в банк подключит разработчик). Запись: дети или взрослые, имя, телефон, почта. */
+  K2block('Форма «Покупка услуги» / «Запись на мероприятие»', function () {
   var order = $('#order'), itp = $('.itp');
-  if (order && order.showModal && itp) {
+  if (order && order.showModal && itp && $('form', order)) {
     var oForm = $('form', order), D = itp.dataset, buy = D.kind === 'product', kids = D.who === 'kids', MAX = +D.max || 6, n = 1;
     var rubO = function (v) { return v.toLocaleString('ru-RU') + ' ₽'; };
     $('.cform__t', order).textContent = buy ? 'Покупка услуги' : 'Запись на мероприятие';
@@ -329,18 +363,13 @@
       if (buy) $('.book__total-v', oForm).textContent = rubO((+D.price || 0) * n);
     };
     $$('.step__b', oForm).forEach(function (b) { b.addEventListener('click', function () { n = clamp(n + +b.dataset.d, 1, MAX); oRecalc(); }); });
-    var mail = $('[name="email"]', oForm), okMail = function () { return /^\S+@\S+\.\S+$/.test(mail.value.trim()); };
-    mail.addEventListener('input', function () { if (okMail()) mail.parentNode.classList.remove('is-bad'); });
     var O = setupDialog(order, function () { if (oForm.classList.contains('is-sent')) { resetForm(oForm); n = 1; oRecalc(); } });
     $$('.js-order').forEach(function (b) { b.addEventListener('click', function () { oRecalc(); O.open(); }); });
     $$('.js-order-close', order).forEach(function (b) { b.addEventListener('click', O.close); });
     oForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var ok = validate(oForm), m = okMail();
-      mail.parentNode.classList.toggle('is-bad', !m);
-      if (!ok) return;
-      if (!m) { mail.focus(); return; }
-      var who = $('[name="name"]', oForm).value.trim().split(' ')[0];
+      if (!validate(oForm)) return;
+      var whoIn = $('[name="name"]', oForm), who = whoIn ? whoIn.value.trim().split(' ')[0] : 'Спасибо';
       // Здесь разработчик: отправить заявку в CRM; для покупки — перейти на страницу оплаты банка (сумма = цена × количество)
       send(oForm, function () {
         $('.order__done-t', order).textContent = buy ? 'Почти готово' : 'Вы записаны';
@@ -350,8 +379,10 @@
     });
     oRecalc();
   }
+  });
 
   /* ---------- Связь: статус «открыто/закрыто», копирование, «прогулка» от метро ---------- */
+  K2block('Связь', function () {
   var status = $('.status');
   if (status) {
     var toMin = function (t) { var x = t.split(':'); return +x[0] * 60 + +x[1]; };
@@ -360,12 +391,12 @@
       var now = toMin(new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', hour12: false }));
       var isOpen = now >= toMin(o) && now < toMin(c);
       status.classList.toggle('is-open', isOpen);
-      $('.status__t', status).innerHTML = isOpen ? 'Сейчас открыто · до <b>' + c + '</b>' : 'Сейчас закрыто · откроемся в <b>' + o.replace(/^0/, '') + '</b>';
+      var st = $('.status__t', status); if (st) st.innerHTML = isOpen ? 'Сейчас открыто · до <b>' + c + '</b>' : 'Сейчас закрыто · откроемся в <b>' + o.replace(/^0/, '') + '</b>';
     };
     updateStatus(); setInterval(updateStatus, 60000);
   }
   $$('.copy').forEach(function (btn) {
-    var label = $('span', btn), base = label.textContent;
+    var label = $('span', btn) || btn, base = label.textContent;
     btn.addEventListener('click', function () {
       var done = function () { btn.classList.add('is-done'); label.textContent = 'Скопировано'; setTimeout(function () { btn.classList.remove('is-done'); label.textContent = base; }, 1600); };
       if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(btn.dataset.copy).then(done, done);
@@ -381,34 +412,36 @@
       var t0 = performance.now();
       (function tick(t) {
         var k = Math.min(1, (t - t0) / 5000);
-        minEl.textContent = Math.max(0, Math.ceil(7 * (1 - k)));
+        put(minEl, Math.max(0, Math.ceil(7 * (1 - k))));
         if (k < 1) requestAnimationFrame(tick);
-        else { minEl.textContent = '7'; setTimeout(function () { route.classList.remove('is-walking'); walking = false; }, 900); }
+        else { put(minEl, '7'); setTimeout(function () { route.classList.remove('is-walking'); walking = false; }, 900); }
       })(t0);
     };
     new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) startWalk(); }); }, { threshold: 0.6 }).observe(route);
     route.addEventListener('mouseenter', startWalk);
     route.addEventListener('click', startWalk);
   }
+  });
 
   /* ---------- Сцена «60\u00a0минут»: таймер, полоса времени, фото и\u00a0шаги ----------
      Компьютер: блок закреплён, прокрутка ведёт минуты 0 → 60. Телефон и\u00a0«уменьшить движение»: шаги листаются сами, пока блок на\u00a0экране, и\u00a0по\u00a0нажатию */
+  K2block('Сцена «60\u00a0минут»', function () {
   var hour = $('.lp-hour');
-  if (hour) {
+  if (hour && $('.lp-hour__steps li', hour)) {
     var hSteps = $$('.lp-hour__steps li', hour), hPics = $$('.lp-hour__pics img', hour), hSegs = $$('.lp-hour__bar > span', hour);
     var hClock = $('.lp-hour__clock b', hour), hBadge = $('.lp-hour__badge span', hour), hTrack = $('.lp-hour__track', hour), hStage = $('.lp-hour__stage', hour);
     var hR = hSteps.map(function (li) { return [+li.dataset.from, +li.dataset.to]; });
     var hCur = -1, hMin = 0, hScroll = false, hTimer = null, hTween = 0, hTouched = false;
     var hSet = function (m) {
       hMin = m;
-      hClock.textContent = (m < 9.5 ? '0' : '') + Math.round(m);
-      hSegs.forEach(function (s, i) { s.style.setProperty('--hf', clamp((m - hR[i][0]) / (hR[i][1] - hR[i][0]), 0, 1)); });
+      if (hClock) hClock.textContent = (m < 9.5 ? '0' : '') + Math.round(m);
+      hSegs.forEach(function (s, i) { if (hR[i]) s.style.setProperty('--hf', clamp((m - hR[i][0]) / (hR[i][1] - hR[i][0]), 0, 1)); });
       var k = 0; hR.forEach(function (r, i) { if (m > r[0] || (i === 0)) k = i; });
       if (k === hCur) return;
       hCur = k;
-      hSteps.forEach(function (li, i) { li.classList.toggle('is-on', i === k); $('button', li).setAttribute('aria-expanded', String(i === k)); });
+      hSteps.forEach(function (li, i) { li.classList.toggle('is-on', i === k); var sb = $('button', li); if (sb) sb.setAttribute('aria-expanded', String(i === k)); });
       hPics.forEach(function (im, i) { im.classList.toggle('is-on', i === k); });
-      hBadge.textContent = 'Шаг 0' + (k + 1) + ' · ' + $('small', hSteps[k]).textContent;
+      put(hBadge, 'Шаг 0' + (k + 1) + ' · ' + ($('small', hSteps[k]) || {}).textContent);
     };
     // плавно «докрутить» минуты до нужной (телефон, нажатия)
     var hGo = function (to) {
@@ -419,12 +452,12 @@
     var hMetrics = function () { var top = hTrack.getBoundingClientRect().top + scrollY, stickTop = parseFloat(getComputedStyle(hStage).top) || 0; return { top: top - stickTop, len: hTrack.offsetHeight - hStage.offsetHeight }; };
     var hOnScroll = function () {
       if (!hScroll) return;
-      var M = hMetrics();
+      var M = hMetrics(); if (M.len <= 0) return;  // блок скрыт стилями
       hSet(clamp((scrollY - M.top) / M.len, 0, 1) * (+hour.dataset.total || 60));
     };
     var hList = $('.lp-hour__steps', hour), hSwipe = false;
     var hMode = function () {
-      hScroll = !reduce && matchMedia('(min-width: 1041px) and (min-height: 640px)').matches;
+      hScroll = !reduce && !!hTrack && !!hStage && matchMedia('(min-width: 1041px) and (min-height: 640px)').matches;
       // телефон: шаги\u00a0— карточки, которые листаются пальцем; таймер и\u00a0полоса показывают текущую
       hSwipe = !hScroll && matchMedia('(max-width: 767px)').matches;
       hour.classList.toggle('is-scroll', hScroll);
@@ -449,7 +482,7 @@
       else if (hSwipe) hList.scrollTo({ left: hSteps[i].offsetLeft - hList.offsetLeft - 16, behavior: reduce ? 'auto' : 'smooth' });
       else hGo(hR[i][1]);
     };
-    hSteps.forEach(function (li, i) { $('button', li).addEventListener('click', function () { hPick(i); }); });
+    hSteps.forEach(function (li, i) { on($('button', li), 'click', function () { hPick(i); }); });
     hSegs.forEach(function (s, i) { s.addEventListener('click', function () { hPick(i); }); });
     // телефон: пока блок на экране — шаги сами идут по кругу, после нажатия перестают
     new IntersectionObserver(function (es) {
@@ -466,8 +499,10 @@
     window.addEventListener('resize', hMode);
     hMode(); hSet(hMin);
   }
+  });
 
   /* ---------- «Почему К2»: параллакс фото, шкала 0 → 13 м по прокрутке, цифры набегают от нуля ---------- */
+  K2block('«Почему К2»', function () {
   var why = $('.lp-why2');
   if (why) {
     var wVal = $('.lp-why2__dot b', why), wTick = false;
@@ -499,8 +534,10 @@
       counters.forEach(function (c) { cio.observe(c); });
     }
   }
+  });
 
   /* ---------- Словарик (подсказки к терминам) ---------- */
+  K2block('Словарик', function () {
   var GLOSSARY = {
     bould: ['Боулдеринг', 'Лазание по\u00a0невысоким трассам без\u00a0верёвки\u00a0— над\u00a0мягкими матами.'],
     lead: ['Трудность', 'Лазание по\u00a0высоким трассам со\u00a0страховкой верёвкой. У\u00a0нас стены 13\u00a0метров.'],
@@ -512,7 +549,7 @@
     var tipFor = null;
     var showTip = function (el) {
       var g = GLOSSARY[el.dataset.term]; if (!g) return;
-      tipFor = el; $('.tip__t', tip).textContent = g[0]; $('.tip__d', tip).textContent = g[1];
+      tipFor = el; put($('.tip__t', tip), g[0]); put($('.tip__d', tip), g[1]);
       var r = el.getBoundingClientRect(); tip.classList.add('is-on');
       var x = clamp(r.left + r.width / 2 - tip.offsetWidth / 2, 12, innerWidth - tip.offsetWidth - 12), y = r.top - tip.offsetHeight - 10;
       if (y < 12) y = r.bottom + 10;
@@ -529,8 +566,10 @@
     });
     window.addEventListener('scroll', function () { if (tipFor) hideTip(); }, { passive: true });
   }
+  });
 
   /* ---------- Переключатели: [data-tabs="имя"] показывает [data-tab-of="имя"] с нужным data-t; ссылка [data-tab-go="имя:значение"] выбирает вкладку ---------- */
+  K2block('Переключатели', function () {
   function tabSelect(name, t) {
     $$('[data-tabs="' + name + '"] [data-t]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.t === t)); });
     $$('[data-tab-of="' + name + '"]').forEach(function (el) { el.hidden = el.dataset.t !== t; });
@@ -541,13 +580,17 @@
   $$('[data-tab-go]').forEach(function (a) {
     a.addEventListener('click', function () { var p = a.dataset.tabGo.split(':'); tabSelect(p[0], p[1]); });
   });
+  });
 
   /* ---------- Абонементы: карточка переворачивается по\u00a0клику ---------- */
+  K2block('Абонементы', function () {
   $$('.abo').forEach(function (c) {
     c.addEventListener('click', function () { c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true')); });
   });
+  });
 
   /* ---------- Лента видео (.shorts): стрелки в заголовке секции и перетаскивание мышью ---------- */
+  K2block('Лента видео', function () {
   $$('.videos').forEach(function (sec) {
     var sh = $('.shorts', sec); if (!sh) return;
     var step = function () { var s = $('.short', sh); return s ? s.offsetWidth + 16 : 300; };
@@ -564,12 +607,16 @@
     window.addEventListener('pointerup', function () { if (!down) return; down = false; setTimeout(function () { sh.classList.remove('is-drag'); }, 0); });
     sh.addEventListener('click', function (e) { if (moved) { e.preventDefault(); moved = false; } }, true);
   });
+  });
 
   /* ---------- Вакансии: ссылка vakansii.html#slug сразу открывает подробное описание ---------- */
+  K2block('Вакансии', function () {
   var jobHash = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (jobHash && jobHash.classList.contains('job')) { var jm = $('.job__more', jobHash); if (jm) jm.open = true; }
+  });
 
   /* ---------- Документы: старая ссылка dokumenty.html#oferta открывает страницу документа ---------- */
+  K2block('Документы', function () {
   var dcxOpen = function () {
     var el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (el && el.classList.contains('dcx') && el.tagName === 'DETAILS') { el.open = true; setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 60); }
@@ -580,12 +627,15 @@
     // при открытии страницы сразу с #документом браузер сбивает прокрутку загрузкой — докручиваем после load
     window.addEventListener('load', function () { var el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el && el.classList.contains('dcx')) setTimeout(function () { el.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 120); });
   }
+  });
 
   /* ---------- Архив мероприятий: на странице один ряд сетки, ниже — переключатели страниц ---------- */
+  K2block('Архив мероприятий', function () {
   $$('.arc-grid').forEach(function (grid) {
     var items = $$('.arc', grid), pager = grid.nextElementSibling;
     if (!pager || !pager.classList.contains('arc-pager')) return;
-    var pagesBox = $('.arc-pager__pages', pager), prev = $('.arc-pager__prev', pager), next = $('.arc-pager__next', pager);
+    var part = function (c) { return $(c, pager) || document.createElement('button'); };
+    var pagesBox = part('.arc-pager__pages'), prev = part('.arc-pager__prev'), next = part('.arc-pager__next');
     var per = 4, page = 0;
     var cols = function () { return getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 1; };
     var total = function () { return Math.max(1, Math.ceil(items.length / per)); };
@@ -614,13 +664,16 @@
     var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { if (cols() !== per) fit(); }, 150); });
     fit();
   });
+  });
 
   /* ---------- Галерея: одно окно #lb на странице, галерей может быть несколько.
      Группа — .lp-gal (сетка фото) или любой контейнер с data-lb (например, плитки «Удобства»).
      Пункт — .lp-gal__i или [data-lb-i]; большое фото — data-full (если нет — src превью), подпись — data-cap или alt ---------- */
+  K2block('Галерея', function () {
   var lb = $('#lb'), groups = $$('.lp-gal, [data-lb]');
   if (lb && lb.showModal && groups.length) {
-    var gImg = $('.lb__img', lb), gCap = $('.lb__cap', lb), gCount = $('.lb__count', lb), gThumbs = $('.lb__thumbs', lb);
+    var part = function (s) { return $(s, lb) || document.createElement('div'); };
+    var gImg = part('.lb__img'), gCap = part('.lb__cap'), gCount = part('.lb__count'), gThumbs = part('.lb__thumbs');
     var gBtns = [], gItems = [], gTh = [], gCur = 0;
     var itemOf = function (b) {
       var im = $('img', b);
@@ -632,7 +685,7 @@
       gCur = (i + gItems.length) % gItems.length;
       gImg.classList.remove('is-in'); void gImg.offsetWidth; gImg.src = gItems[gCur].src; gImg.alt = gItems[gCur].alt; gImg.classList.add('is-in');
       var act = gVis();
-      gCap.textContent = gItems[gCur].alt; gCount.textContent = (act.indexOf(gCur) + 1) + ' / ' + act.length;
+      put(gCap, gItems[gCur].alt); put(gCount, (act.indexOf(gCur) + 1) + ' / ' + act.length);
       gTh.forEach(function (t, n) { t.setAttribute('aria-current', String(n === gCur)); t.hidden = act.indexOf(n) < 0; });
     };
     var gStep = function (d) { var a = gVis(); gShow(a[(a.indexOf(gCur) + d + a.length) % a.length]); };
@@ -650,9 +703,9 @@
       btns.forEach(function (b, i) { b.addEventListener('click', function () { gOpen(btns, i); }); });
     });
     var gClose = function () { if (lb.open) lb.close(); document.documentElement.classList.remove('lb-open'); };
-    $('.lb__x', lb).addEventListener('click', gClose);
-    $('.lb__nav--prev', lb).addEventListener('click', function () { gStep(-1); });
-    $('.lb__nav--next', lb).addEventListener('click', function () { gStep(1); });
+    on($('.lb__x', lb), 'click', gClose);
+    on($('.lb__nav--prev', lb), 'click', function () { gStep(-1); });
+    on($('.lb__nav--next', lb), 'click', function () { gStep(1); });
     lb.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') gStep(1); if (e.key === 'ArrowLeft') gStep(-1); });
     lb.addEventListener('close', function () { document.documentElement.classList.remove('lb-open'); });
     lb.addEventListener('click', function (e) { if (e.target === lb || e.target.classList.contains('lb__stage') || e.target.classList.contains('lb__fig')) gClose(); });
@@ -669,11 +722,13 @@
       });
     });
   }
+  });
 
   /* ---------- Видео: если указан data-video — встраиваем; иначе пометка «Видео скоро» ---------- */
+  K2block('Видео', function () {
   $$('.lp-video').forEach(function (v) {
     var play = $('.lp-video__play', v);
-    play.addEventListener('click', function () {
+    on(play, 'click', function () {
       var src = v.dataset.video;
       if (!src) { v.classList.remove('is-msg'); void v.offsetWidth; v.classList.add('is-msg'); return; }
       var el;
@@ -682,8 +737,10 @@
       v.innerHTML = ''; v.appendChild(el);
     });
   });
+  });
 
   /* ---------- Цены: закреплённое меню разделов прилипает под шапкой и подсвечивает текущий раздел ---------- */
+  K2block('Цены', function () {
   var pnav = $('.pnav');
   if (pnav) {
     var pHdr = $('#hdr'), pTick = false;
@@ -700,8 +757,10 @@
     if (pHdr) new MutationObserver(pFrame).observe(pHdr, { attributes: true, attributeFilter: ['class'] });
     pFrame();
   }
+  });
 
   /* ---------- Липкое меню разделов и\u00a0плавающая кнопка ---------- */
+  K2block('Липкое меню разделов и\u00a0плавающая кнопка', function () {
   var sub = $('.lp-sub'), hdr = $('#hdr'), fab = $('.lp-fab'), hero = $('.lp-hero');
   var links = sub ? $$('a', sub) : [];
   var subBtn = sub && $('.lp-sub__toggle', sub), subCur = sub && $('.lp-sub__cur', sub);
@@ -733,16 +792,18 @@
   window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
   if (hdr) new MutationObserver(frame).observe(hdr, { attributes: true, attributeFilter: ['class'] });
   frame();
+  });
 })();
 
 /* Блоки-призывы («Уже занимались» и др.): надпись бежит по контуру кнопки (путь — скруглённый прямоугольник, пройденный дважды, чтобы текст шёл без шва) */
-(function () {
+K2block('Блоки-призывы', function () {
   'use strict';
   var boxes = document.querySelectorAll('.lp-orbit');
   if (!boxes.length) return;
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, rings = [];
   Array.prototype.forEach.call(boxes, function (box, n) {
     var svg = box.querySelector('svg'), path = box.querySelector('path'), tp = box.querySelector('textPath');
+    if (!svg || !path || !tp) return;
     var id = 'orbitP' + n, R = { tp: tp, per: 0 };
     path.setAttribute('id', id); tp.setAttribute('href', '#' + id);
     var unit = tp.getAttribute('data-t');
@@ -766,4 +827,4 @@
   if (still) return;
   var t0 = performance.now();
   (function tick(t) { rings.forEach(function (R) { if (R.per) R.tp.setAttribute('startOffset', ((t - t0) * 0.03) % R.per); }); requestAnimationFrame(tick); })(t0);
-})();
+});

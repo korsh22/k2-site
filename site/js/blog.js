@@ -1,8 +1,14 @@
 /* Скалодром К2 — страницы блога: шапка, меню, поиск, прогресс чтения, оглавление, фильтр рубрик. */
+/* Защита: каждый блок страницы запускается отдельно. Блока нет на странице — его скрипт пропускается;
+   ошибка внутри одного блока пишется в консоль и не останавливает остальные. Новый блок — тоже в K2block(…) */
+window.K2block = window.K2block || function (name, fn) { try { fn(); } catch (e) { if (window.console) console.error('K2: блок «' + name + '»', e); } };
 (function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  // безопасные помощники: если элемента нет на странице — ничего не делают
+  var on = function (el, ev, fn, opt) { if (el) el.addEventListener(ev, fn, opt); };
+  var put = function (el, t) { if (el) el.textContent = t; };
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -34,7 +40,7 @@
   }
 
   /* Выпадающие меню */
-  var dds = $$('.dd');
+  var dds = $$('.dd').filter(function (d) { return $('.dd__btn', d); });
   function closeDd(except) { dds.forEach(function (d) { if (d !== except) { d.classList.remove('is-open'); $('.dd__btn', d).setAttribute('aria-expanded', 'false'); } }); }
   dds.forEach(function (d) {
     var b = $('.dd__btn', d);
@@ -48,16 +54,16 @@
     if (!mmenu) return;
     mmenu.classList.toggle('is-open', open);
     mmenu.setAttribute('aria-hidden', String(!open));
-    burger.setAttribute('aria-expanded', String(open));
+    if (burger) burger.setAttribute('aria-expanded', String(open));
     document.documentElement.style.overflow = open ? 'hidden' : '';
-    if (open) { hdr.classList.remove('is-hidden'); mmenu.style.paddingTop = (hdr.offsetHeight + 16) + 'px'; }
+    if (open && hdr) { hdr.classList.remove('is-hidden'); mmenu.style.paddingTop = (hdr.offsetHeight + 16) + 'px'; }
   }
-  if (burger) burger.addEventListener('click', function () { setMenu(!mmenu.classList.contains('is-open')); });
+  if (burger && mmenu) burger.addEventListener('click', function () { setMenu(!mmenu.classList.contains('is-open')); });
   $$('a', mmenu || document.createElement('div')).forEach(function (a) { a.addEventListener('click', function () { setMenu(false); }); });
 
   /* Поиск */
   var search = $('#search'), q = $('#q');
-  function setSearch(open) { if (!search) return; search.classList.toggle('is-open', open); search.setAttribute('aria-hidden', String(!open)); if (open) setTimeout(function () { q.focus(); }, 50); }
+  function setSearch(open) { if (!search) return; search.classList.toggle('is-open', open); search.setAttribute('aria-hidden', String(!open)); if (open && q) setTimeout(function () { q.focus(); }, 50); }
   var sOpen = $('.js-search'), sClose = $('.js-search-close');
   if (sOpen) sOpen.addEventListener('click', function () { setSearch(true); });
   if (sClose) sClose.addEventListener('click', function () { setSearch(false); });
@@ -76,8 +82,8 @@
   var lastY = scrollY, ticking = false;
   function frame() {
     var y = scrollY, dy = y - lastY; lastY = y;
-    hdr.classList.toggle('is-solid', y > 40);
-    if (!mmenu || !mmenu.classList.contains('is-open')) {
+    if (hdr) hdr.classList.toggle('is-solid', y > 40);
+    if (hdr && (!mmenu || !mmenu.classList.contains('is-open'))) {
       if (dy > 4 && y > 400) hdr.classList.add('is-hidden');
       else if (dy < -4 || y < 160) hdr.classList.remove('is-hidden');
     }
@@ -97,16 +103,20 @@
   frame();
 
   /* Скопировать ссылку на статью */
+  K2block('Ссылка на статью', function () {
   var cl = $('.copy-link');
   if (cl) cl.addEventListener('click', function () {
-    var label = $('span', cl), base = label.textContent;
+    var label = $('span', cl) || cl, base = label.textContent;
     var done = function () { cl.classList.add('is-done'); label.textContent = 'Ссылка скопирована'; setTimeout(function () { cl.classList.remove('is-done'); label.textContent = base; }, 1800); };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(location.href).then(done, done);
     else { var t = document.createElement('textarea'); t.value = location.href; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove(); done(); }
   });
 
+  });
+
   /* Фильтр статей: можно отметить несколько тем сразу; подборка открывается и ссылкой (blog/index.html#train, #skaly или #skaly,sila).
      Кнопки-рубрики (.chip) — на странице мероприятий: там выбор один */
+  K2block('Фильтр статей', function () {
   var chips = $$('.chip[data-f]'), cards = $$('.bcard'), empty = $('.bempty'), pick = $('.bpick');
   var boxes = $$('.bf input'), heads = $$('.bf__name');
   var names = pick ? JSON.parse(pick.dataset.names) : {};
@@ -130,11 +140,11 @@
     if (bmore) {
       var left = shown - lim;
       bmore.hidden = left <= 0;
-      $('.bmore__n', bmore).textContent = 'Показано ' + Math.min(lim, shown) + ' из ' + shown;
-      $('.js-bmore', bmore).textContent = 'Показать ещё ' + Math.min(MORE_STEP, Math.max(left, 0));
+      put($('.bmore__n', bmore), 'Показано ' + Math.min(lim, shown) + ' из ' + shown);
+      put($('.js-bmore', bmore), 'Показать ещё ' + Math.min(MORE_STEP, Math.max(left, 0)));
     }
     if (empty) empty.hidden = shown > 0;
-    if (pick) { pick.hidden = !sel.length; $('b', pick).textContent = sel.map(function (k) { return names[k]; }).join(', '); }
+    if (pick) { pick.hidden = !sel.length; put($('b', pick), sel.map(function (k) { return names[k]; }).join(', ')); }
     if (!keepHash) history.replaceState(null, '', sel.length ? '#' + sel.join(',') : location.pathname);
   }
   var current = function () {
@@ -145,11 +155,11 @@
     chips.forEach(function (c) { c.addEventListener('click', function () { show(c.dataset.f === 'all' ? [] : [c.dataset.f]); }); });
     boxes.forEach(function (b) { b.addEventListener('change', function () { show(current()); }); });
     heads.forEach(function (h) { h.addEventListener('click', function () { h.setAttribute('aria-pressed', String(h.getAttribute('aria-pressed') !== 'true')); show(current()); }); });
-    if (pick) $('.bpick__x', pick).addEventListener('click', function () { show([]); });
-    if (bmore) $('.js-bmore', bmore).addEventListener('click', function () { lim += MORE_STEP; show(lastSel, true, true); });
+    if (pick) on($('.bpick__x', pick), 'click', function () { show([]); });
+    if (bmore) on($('.js-bmore', bmore), 'click', function () { lim += MORE_STEP; show(lastSel, true, true); });
     // темы раздела — по стрелке. Компьютер: выпадающий список поверх статей, открыт один, закрывается кликом мимо и Esc.
     // Телефон: разделы листаются в строку, темы — панелью под строкой; тоже открыт один, закрывается тапом мимо
-    var groups = $$('.bf__g'), mob = window.matchMedia('(max-width: 767px)');
+    var groups = $$('.bf__g').filter(function (g) { return $('.bf__x', g) && $('.bf__h', g); }), mob = window.matchMedia('(max-width: 767px)');
     var bfWrap = $('.bf-wrap');
     var setOpen = function (g, open) {
       g.classList.toggle('is-closed', !open); $('.bf__x', g).setAttribute('aria-expanded', String(open));
@@ -178,13 +188,17 @@
     window.addEventListener('hashchange', fromHash);
     fromHash();
   }
+  });
 })();
 
 /* Загруженность зала — как на главной */
-(function () {
+K2block('Загруженность зала', function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  // безопасные помощники: если элемента нет на странице — ничего не делают
+  var on = function (el, ev, fn, opt) { if (el) el.addEventListener(ev, fn, opt); };
+  var put = function (el, t) { if (el) el.textContent = t; };
   /* ---------- Загруженность зала (онлайн из CRM) ----------
      Настройки — data-атрибуты у #occ:
        data-endpoint  адрес, который отдаёт JSON (через свой сервер / сниппет MODX — ключ CRM НЕ хранить на странице):
@@ -201,7 +215,7 @@
     var DEMO_HOURLY = [0,0,0,0,0,0,0,0,10,14,16,18,22,24,22,24,32,52,78,92,88,66,40,18];
     var spbHour = function () { return +new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', hour12: false }); };
     var chips = $$('.js-occ'), lines = $$('.js-occ-line');
-    var panel = $('.occ__panel', occ);
+    var occX = $('.occ__x', occ);
     var level = function (k) { return k < 0.35 ? { id: 'low', t: 'Свободно', d: 'Можно спокойно выбирать трассы' } : k < 0.7 ? { id: 'mid', t: 'Средняя загрузка', d: 'Людей немного, но\u00a0очереди на\u00a0популярные трассы бывают' } : { id: 'high', t: 'Много людей', d: 'Сейчас пик\u00a0— если хотите свободнее, загляните позже' }; };
     var plural = function (n) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'человек' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'человека' : 'человек'; };
     var render = function (d) {
@@ -210,17 +224,18 @@
       var L = level(k);
       chips.forEach(function (c) {
         c.dataset.level = open ? L.id : 'closed';
-        $('.occ-chip__n', c).textContent = open ? n : '—';
+        put($('.occ-chip__n', c), open ? n : '—');
         c.setAttribute('aria-label', open ? 'Сейчас в\u00a0зале ' + n + ' ' + plural(n) + ', ' + L.t.toLowerCase() + '. Подробнее о\u00a0загруженности' : 'Зал закрыт. Загруженность по\u00a0часам');
       });
-      lines.forEach(function (l) { l.dataset.level = open ? L.id : 'closed'; $('span', l).textContent = open ? 'Сейчас в\u00a0зале ' + n + ' ' + plural(n) + ' · ' + L.t.toLowerCase() : 'Сейчас закрыто · загруженность по\u00a0часам'; });
-      $('.occ__n', occ).textContent = open ? n : '—';
-      $('.occ__unit', occ).textContent = open ? plural(n) + ' в\u00a0зале' : 'зал закрыт';
-      $('.occ__lvl', occ).textContent = open ? L.t : 'Сейчас закрыто';
-      $('.occ__desc', occ).textContent = open ? L.d : 'Откроемся в ' + openH + ':00';
+      lines.forEach(function (l) { l.dataset.level = open ? L.id : 'closed'; put($('span', l), open ? 'Сейчас в\u00a0зале ' + n + ' ' + plural(n) + ' · ' + L.t.toLowerCase() : 'Сейчас закрыто · загруженность по\u00a0часам'); });
+      put($('.occ__n', occ), open ? n : '—');
+      put($('.occ__unit', occ), open ? plural(n) + ' в\u00a0зале' : 'зал закрыт');
+      put($('.occ__lvl', occ), open ? L.t : 'Сейчас закрыто');
+      put($('.occ__desc', occ), open ? L.d : 'Откроемся в ' + openH + ':00');
       occ.dataset.level = open ? L.id : 'closed';
-      $('.occ__bar i', occ).style.width = (k * 100).toFixed(1) + '%';
-      $('.occ__cap', occ).textContent = 'из ' + cap + ' мест';
+      var fillBar = $('.occ__bar i', occ), chart = $('.occ__chart', occ);
+      if (fillBar) fillBar.style.width = (k * 100).toFixed(1) + '%';
+      put($('.occ__cap', occ), 'из ' + cap + ' мест');
       // График по часам работы
       var hourly = d.hourly || DEMO_HOURLY, max = Math.max.apply(null, hourly.slice(openH, closeH)) || 1, html = '';
       var best = null;
@@ -229,10 +244,10 @@
         html += '<li class="occ__col' + cls + '" style="--v:' + (v / max).toFixed(3) + '"><i></i><span>' + (i % 3 === 0 || i === h ? i : '') + '</span></li>';
         if (i > h && (best === null || v < hourly[best])) best = i;
       }
-      $('.occ__chart', occ).innerHTML = html;
-      $('.occ__tip', occ).textContent = best !== null && open ? 'Свободнее всего сегодня\u00a0— около ' + best + ':00' : 'Утром обычно свободнее всего';
+      if (chart) chart.innerHTML = html;
+      put($('.occ__tip', occ), best !== null && open ? 'Свободнее всего сегодня\u00a0— около ' + best + ':00' : 'Утром обычно свободнее всего');
       var upd = d.updated ? new Date(d.updated) : new Date();
-      $('.occ__upd span:last-child', occ).textContent = (d.demo ? 'Демо-\u2060данные · ' : 'Обновлено ') + upd.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+      put($('.occ__upd span:last-child', occ), (d.demo ? 'Демо-\u2060данные · ' : 'Обновлено ') + upd.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' }));
       occ.classList.toggle('is-demo', !!d.demo);
     };
     var demo = function () {
@@ -259,23 +274,22 @@
           occ.style.top = Math.round(r.bottom + 12) + 'px';
           occ.style.left = Math.round(Math.min(Math.max(16, r.left + r.width / 2 - 190), innerWidth - 396)) + 'px';
         } else { occ.style.top = ''; occ.style.left = ''; }
-        $('.occ__x', occ).focus({ preventScroll: true });
+        if (occX) occX.focus({ preventScroll: true });
       }
     };
     chips.concat(lines).forEach(function (c) {
       c.addEventListener('click', function (e) { e.stopPropagation(); setPanel(occ.hidden, c); });
     });
-    $('.occ__x', occ).addEventListener('click', function () { setPanel(false); });
+    on(occX, 'click', function () { setPanel(false); });
     occ.addEventListener('click', function (e) { e.stopPropagation(); });
     document.addEventListener('click', function () { if (!occ.hidden) setPanel(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !occ.hidden) setPanel(false); });
     window.addEventListener('scroll', function () { if (!occ.hidden && window.innerWidth > 767) setPanel(false); }, { passive: true });
   }
-
-})();
+});
 
 /* Подвал — как на главной: «камни» К и 2 встают на место при прокрутке, в букве К под «фонариком» проступает фото */
-(function () {
+K2block('Подвал', function () {
   'use strict';
   var giant = document.querySelector('.foot__giant');
   if (!giant) return;
@@ -285,7 +299,7 @@
     var tick = false;
     var frame = function () {
       var r = giant.getBoundingClientRect();
-      giant.style.setProperty('--f', Math.min(1, Math.max(0, (innerHeight - r.top) / (r.height * 0.9))).toFixed(3));
+      giant.style.setProperty('--f', Math.min(1, Math.max(0, (innerHeight - r.top) / Math.max(1, r.height * 0.9))).toFixed(3));
       tick = false;
     };
     window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(frame); } }, { passive: true });
@@ -308,4 +322,4 @@
   giant.addEventListener('mouseleave', off);
   giant.addEventListener('touchmove', function (e) { var t = e.touches[0]; move(t.clientX, t.clientY); }, { passive: true });
   giant.addEventListener('touchend', off);
-})();
+});
