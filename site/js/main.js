@@ -54,41 +54,61 @@ window.K2block = window.K2block || function (name, fn) { try { fn(); } catch (e)
   (function setupLocs() {
     var track = $('.zones__track'); if (!track) return;
     var items = Array.prototype.slice.call(track.children);
-    // три копии карточек: прокрутку держим в средней и незаметно перескакиваем на ширину одного набора
-    [0, 1].forEach(function () { items.forEach(function (li) { var c = li.cloneNode(true); c.setAttribute('aria-hidden', 'true'); track.appendChild(c); }); });
-    var setW = 0, drag = null, hold = false, last = 0, SPEED = 0.03; // px за мс
-    var measure = function () { setW = track.scrollWidth / 3; track.scrollLeft = setW + (track.scrollLeft % setW || 0); };
-    var wrap = function () { if (track.scrollLeft < setW * 0.5) track.scrollLeft += setW; else if (track.scrollLeft > setW * 1.5) track.scrollLeft -= setW; };
-    measure(); window.addEventListener('resize', measure);
+    // пять наборов карточек: держимся среднего (с запасом на сильный взмах) и незаметно перескакиваем на ширину набора
+    [0, 1, 2, 3].forEach(function () { items.forEach(function (li) { var c = li.cloneNode(true); c.setAttribute('aria-hidden', 'true'); track.appendChild(c); }); });
+    var setW = 0, pos = 0, drag = null, hover = false, touching = false, seen = true, pauseTill = 0, last = 0, SPEED = 0.03; // px за мс
+    var pause = function (ms) { pauseTill = Math.max(pauseTill, performance.now() + ms); };
+    var go = function (x) { track.scrollLeft = x; pos = x; };
+    // ширина одного набора — расстояние между карточкой и её копией (scrollWidth / 3 не подходит: в нём ещё боковые отступы)
+    var wrap = function () {
+      var x = track.scrollLeft; if (!setW) return;
+      if (x < setW * 1.5) go(x + setW); else if (x > setW * 2.5) go(x - setW);
+    };
+    var measure = function () { setW = track.children[items.length].offsetLeft - track.children[0].offsetLeft; wrap(); pos = track.scrollLeft; };
+    measure(); go(setW * 2); window.addEventListener('resize', measure);
     var autoOk = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { seen = en[en.length - 1].isIntersecting; }).observe(track);
     var tick = function (t) {
-      if (last && autoOk && !hold && !drag && !document.hidden) { track.scrollLeft -= (t - last) * SPEED; wrap(); }
+      if (last && autoOk && seen && !hover && !drag && !touching && !document.hidden && performance.now() > pauseTill) {
+        // положение копим сами: Safari округляет scrollLeft до целых, и медленный ход терялся бы
+        if (Math.abs(track.scrollLeft - pos) > 2) pos = track.scrollLeft;
+        pos -= Math.min(t - last, 50) * SPEED; if (pos < setW * 1.5) pos += setW;
+        track.scrollLeft = pos;
+      }
       last = t; requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    track.addEventListener('scroll', wrap, { passive: true });
-    track.addEventListener('mouseenter', function () { hold = true; });
-    track.addEventListener('mouseleave', function () { hold = false; });
-    track.addEventListener('focus', function () { hold = true; });
-    track.addEventListener('blur', function () { hold = false; });
-    track.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * items[0].offsetWidth, behavior: 'smooth' }); }
-    });
-    // перетаскивание мышью и пальцем
+
+    // Палец: листает сам браузер — с инерцией. Пока лента движется, scrollLeft не трогаем, иначе инерция обрывается (особенно на iPhone);
+    // на соседнюю копию перескакиваем, когда она остановилась, либо в момент нового касания.
+    var idle;
+    track.addEventListener('scroll', function () {
+      if (Math.abs(track.scrollLeft - pos) <= 2) return; // это наш автоход
+      pause(1500); clearTimeout(idle); idle = setTimeout(function () { if (!touching && !drag) wrap(); }, 160);
+    }, { passive: true });
+    track.addEventListener('touchstart', function () { touching = true; wrap(); }, { passive: true });
+    var touchEnd = function (e) { if (e.touches.length) return; touching = false; pause(1500); };
+    track.addEventListener('touchend', touchEnd, { passive: true });
+    track.addEventListener('touchcancel', touchEnd, { passive: true });
+
+    // Мышь: наведение останавливает, нажатие — тащит
+    track.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hover = true; });
+    track.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hover = false; });
     track.addEventListener('pointerdown', function (e) {
-      drag = { x: e.clientX, s: track.scrollLeft, id: e.pointerId, moved: false }; track.classList.add('is-drag');
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      drag = { x: e.clientX, id: e.pointerId }; track.classList.add('is-drag');
     });
     window.addEventListener('pointermove', function (e) {
       if (!drag || e.pointerId !== drag.id) return;
-      var dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true;
-      track.scrollLeft = drag.s - dx; wrap(); drag.s = track.scrollLeft; drag.x = e.clientX;
+      go(track.scrollLeft - (e.clientX - drag.x)); wrap(); drag.x = e.clientX;
     });
-    var end = function () { if (!drag) return; drag = null; track.classList.remove('is-drag'); hold = false; };
+    var end = function () { if (!drag) return; drag = null; track.classList.remove('is-drag'); };
     window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
-    track.addEventListener('touchstart', function () { hold = true; }, { passive: true });
-    track.addEventListener('touchend', function () { setTimeout(function () { hold = false; }, 1500); }, { passive: true });
-    // колесо мыши / тачпад: вертикальная прокрутка страницы не перехватывается, горизонтальная — листает ленту
-    track.addEventListener('wheel', function (e) { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { hold = true; clearTimeout(track._w); track._w = setTimeout(function () { hold = false; }, 1200); } }, { passive: true });
+
+    // Клавиатура
+    track.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); pause(4000); track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * items[0].offsetWidth, behavior: 'smooth' }); }
+    });
   })();
   });
 

@@ -1226,7 +1226,7 @@ html.is-en body{top:0!important;position:static!important}
 
 /* ---------- Главная: лента ключевых зон под цифрами (бесконечная, листается) ---------- */
 .zones{margin-top:var(--g);padding-bottom:8px;position:relative;z-index:2;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.zones__track{list-style:none;margin:0;padding:0 var(--side);display:flex;gap:var(--g);overflow-x:auto;scrollbar-width:none;cursor:grab;outline:0;touch-action:pan-y pinch-zoom;user-select:none}
+.zones__track{list-style:none;margin:0;padding:0 var(--side);display:flex;gap:var(--g);overflow-x:auto;scrollbar-width:none;cursor:grab;outline:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;user-select:none}
 .zones__track::-webkit-scrollbar{display:none}
 .zones__track.is-drag{cursor:grabbing}
 .zones__track:focus-visible{outline:2px solid var(--red);outline-offset:4px}
@@ -1239,7 +1239,7 @@ html.is-en body{top:0!important;position:static!important}
 .zone__t{position:absolute;left:14px;right:14px;bottom:14px;z-index:1;font-size:17px;line-height:22px}
 .zone--ic{background:radial-gradient(circle at 70% 30%,rgba(217,73,62,.28),transparent 60%),var(--graphite-raised)}
 .zone--ic::after{background:none}
-.zone--ic .zone__ic{top:auto;bottom:52px;width:52px;height:52px;border-radius:16px}
+.zone--ic .zone__ic{top:auto;bottom:70px;width:52px;height:52px;border-radius:16px}
 .zone--ic .zone__ic .ico{width:30px;height:30px}
 @media (max-width:767px){.zone{width:48vw;max-width:190px}.zones{-webkit-mask-image:none;mask-image:none}}
 
