@@ -1973,14 +1973,27 @@ CART_PAGE = head([('Корзина', '')], 'Корзина', extra='<p class="le
     '</div></div>', 'cart-sec')
 page('korzina.html', 'Корзина — скалодром К2', 'Корзина: тренировки, курсы, сертификаты и мероприятия скалодрома К2.', CART_PAGE)
 
-# Спасибо: сюда банк возвращает после оплаты (spasibo.html?order=…); номер и состав — из последнего заказа (js/cart.js)
-THANKS = head([('Корзина', 'korzina.html'), ('Заказ оплачен', '')], 'Спасибо! Заказ оплачен',
-              'Чек и&nbsp;детали заказа отправили на&nbsp;почту. Администратор свяжется с&nbsp;вами, чтобы подтвердить запись.') + sec(
-    '<div id="thanks" class="thanks"><div class="thanks__order" hidden><p class="thanks__k">Заказ <b class="thanks__n"></b></p>'
-    '<ul class="thanks__list"></ul><p class="thanks__sum">Оплачено: <b class="thanks__total d"></b></p>'
-    '<p class="thanks__k">Чек отправлен на&nbsp;<b class="thanks__mail"></b></p></div>'
-    '<div class="btns">' + link_btn('На&nbsp;главную', 'index.html', 'btn btn--primary') + link_btn('Мероприятия', 'meropriyatiya.html') + '</div></div>', 'thanks-sec')
-page('spasibo.html', 'Спасибо за заказ — скалодром К2', 'Заказ оплачен. Чек и детали заказа отправлены на почту.', THANKS)
+# Спасибо: сюда попадают после оплаты (spasibo.html?order=…); номер, почта и состав — из последнего заказа (js/cart.js)
+import thanks_art
+def _useful(href, img, t, l):
+    return ('<a class="bcard reveal" href="%s"><span class="bcard__img"><img src="assets/img/ph/kart-%s.svg" alt="" loading="lazy"></span>'
+            '<span class="bcard__b"><span class="bcard__t">%s</span><span class="bcard__l">%s</span></span></a>') % (href, img, t, l)
+THANKS = ('<section class="blog-head dark ty" id="thanks">\n  <div class="wrap">\n    ' + crumbs([('Заказ оплачен', '')]) +
+    '<div class="ty__g"><div class="ty__t"><h1 class="d h1 blog-head__t">Ура! Заказ оплачен</h1>'
+    '<p class="lead ty__l">Спасибо! Ваш заказ <b class="thanks__n"></b> оплачен. Информацию о&nbsp;заказе отправили на&nbsp;<span class="thanks__to">вашу почту</span>.</p>'
+    '<p class="ty__call" hidden>Администратор свяжется с&nbsp;вами, чтобы подтвердить запись.</p>'
+    '<div class="ty__help"><p class="ty__hq">Не&nbsp;пришло письмо?</p><p>Проверьте папку «Спам» или свяжитесь с&nbsp;нами&nbsp;— поможем.</p>'
+    '<div class="ty__c"><a class="ty__a" href="tel:+78120000000">+7&nbsp;(812)&nbsp;000-00-00</a><a class="ty__a" href="mailto:hello@k2.example">hello@k2.example</a></div></div>'
+    '</div><div class="ty__art">' + thanks_art.art() + '</div></div>\n  </div>\n</section>' +
+    '<section class="sec neutral thanks-sec" id="thanks-order" hidden>\n  <div class="wrap"><div class="thanks__order"><h2 class="d h3">Ваш заказ</h2>'
+    '<ul class="thanks__list"></ul><p class="thanks__sum">Оплачено: <b class="thanks__total d"></b></p></div></div>\n</section>' +
+    sec(sechead('Подобрали для&nbsp;вас полезное') + '<div class="bgrid">' +
+        _useful('pravila-poseshcheniya.html', 'tehnika', 'Правила посещения', 'Что нужно знать перед визитом на&nbsp;скалодром.') +
+        _useful('tehnika-bezopasnosti.html', 'nizhnyaya', 'Техника безопасности', 'Как лазать безопасно для&nbsp;себя и&nbsp;других.') +
+        _useful('blog/index.html', 'skaly', 'Блог о&nbsp;скалолазании', 'Здесь собираем полезную информацию о&nbsp;скалолазании.') + '</div>', 'useful'))
+page('spasibo.html', 'Спасибо за заказ — скалодром К2', 'Заказ оплачен. Информация о заказе отправлена на почту.', THANKS)
+_p = os.path.join(ROOT, 'spasibo.html'); _t = io.open(_p, encoding='utf-8').read()  # служебная страница — не для поиска
+io.open(_p, 'w', encoding='utf-8').write(_t.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1))
 
 # ======================= 404 =======================
 body = head([('Страница не найдена', '')], 'Такой страницы нет', 'Возможно, её перенесли. Начните с главной или найдите нужное через поиск.',

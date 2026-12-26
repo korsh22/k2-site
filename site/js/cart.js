@@ -49,6 +49,13 @@ window.K2block = window.K2block || function (name, fn) { try { fn(); } catch (e)
     }
   };
   window.K2Cart = Cart;
+  // Ответ сервера: {"paymentUrl": "…", "n": "номер заказа"}. Номер с сервера важнее временного из браузера — по нему «Спасибо» узнаёт заказ.
+  // Корзину здесь не трогаем: если человек не оплатит и вернётся, заказ останется. Очищает её страница «Спасибо».
+  var toBank = function (res, order) {
+    if (!res || !res.paymentUrl) throw new Error('Сервер не вернул paymentUrl');
+    if (res.n) order.n = String(res.n);
+    write(ORDER_KEY, order); window.location.href = res.paymentUrl;
+  };
   Cart.badge();
   window.addEventListener('storage', function (e) { if (e.key === KEY) { mem = read(KEY, []); Cart.badge(); document.dispatchEvent(new CustomEvent('k2cart')); } });
 
@@ -201,7 +208,7 @@ window.K2block = window.K2block || function (name, fn) { try { fn(); } catch (e)
       if (!action) { done(); return; }
       fetch(action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(order) })
         .then(function (r) { if (!r.ok) throw r; return r.json(); })
-        .then(function (res) { if (res && res.paymentUrl) { write(ORDER_KEY, order); window.location.href = res.paymentUrl; } else done(); })
+        .then(function (res) { toBank(res, order); })
         .catch(function () { go.disabled = false; part('.buy__fail', dlg).hidden = false; });
     });
   });
@@ -308,29 +315,46 @@ window.K2block = window.K2block || function (name, fn) { try { fn(); } catch (e)
     // ЗДЕСЬ РАЗРАБОТЧИК: отправить order на сервер (data-action у формы), сервер пересчитывает суммы, создаёт заказ
     // и возвращает ссылку на оплату банка → window.location = paymentUrl. Банк после оплаты возвращает на spasibo.html?order=…
     var action = form.dataset.action;
-    var finish = function () { write(ORDER_KEY, order); Cart.clear(); write(PROMO_KEY, null); window.location.href = 'spasibo.html?order=' + encodeURIComponent(order.n); };
+    var finish = function () { write(ORDER_KEY, order); window.location.href = 'spasibo.html?order=' + encodeURIComponent(order.n); };
     if (!action) { finish(); return; }
     fetch(action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(order) })
       .then(function (r) { if (!r.ok) throw r; return r.json(); })
-      .then(function (res) { write(ORDER_KEY, order); if (res && res.paymentUrl) window.location.href = res.paymentUrl; else finish(); })
+      .then(function (res) { toBank(res, order); })
       .catch(function () { go.disabled = false; var p = $('.cart__fail', form); if (p) p.hidden = false; });
   });
   render();
   });
 })();
 
-/* ---------- Страница «Спасибо» (spasibo.html): номер и состав последнего заказа ---------- */
+/* ---------- Страница «Спасибо» (spasibo.html?order=НОМЕР): данные последнего заказа, очистка корзины, покупка в Метрику ---------- */
 K2block('Спасибо', function () {
   var box = document.getElementById('thanks'); if (!box) return;
+  var q = function (s, r) { return (r || document).querySelector(s); };
+  var n = new URLSearchParams(location.search).get('order') || ''; if (!/^[\wА-Яа-я-]{1,40}$/.test(n)) n = '';
+  var put = function (s, t) { var e = q(s); if (e) e.textContent = t; };
+  if (n) put('.thanks__n', '№ ' + n);
   var o; try { o = JSON.parse(localStorage.getItem('k2order')); } catch (e) { o = null; }
-  if (!o) return;
-  var rub = function (n) { return Math.round(n).toLocaleString('ru-RU') + ' ₽'; };
+  if (!o || !n || o.n !== n) return; // открыли без оплаты или на другом устройстве — остаётся общий текст
+  var rub = function (v) { return Math.round(v).toLocaleString('ru-RU') + ' ₽'; };
   var esc = function (s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
-  box.querySelector('.thanks__n').textContent = o.n;
-  box.querySelector('.thanks__mail').textContent = o.buyer && o.buyer.email || '';
-  box.querySelector('.thanks__list').innerHTML = o.items.map(function (x) {
-    return '<li><span><b>' + esc(x.name) + '</b>' + (x.params && x.params.length ? '<small>' + esc(x.params.join(' · ')) + '</small>' : '') + '</span><span>' + x.qty + ' × ' + rub(x.price) + '</span></li>';
-  }).join('');
-  box.querySelector('.thanks__total').textContent = rub(o.totals.total);
-  box.querySelector('.thanks__order').hidden = false;
+  if (o.buyer && o.buyer.email) { put('.thanks__to', o.buyer.email); }
+  var call = q('.ty__call'); if (call) call.hidden = !o.items.some(function (x) { return x.kind === 'training' || x.kind === 'event'; });
+  var list = q('.thanks__list'), sec = q('#thanks-order');
+  if (list && sec) {
+    list.innerHTML = o.items.map(function (x) {
+      return '<li><span><b>' + esc(x.name) + '</b>' + (x.params && x.params.length ? '<small>' + esc(x.params.join(' · ')) + '</small>' : '') + '</span><span>' + x.qty + ' × ' + rub(x.price) + '</span></li>';
+    }).join('');
+    put('.thanks__total', rub(o.totals.total)); sec.hidden = false;
+  }
+  // Дальше — один раз на заказ: при обновлении страницы покупка в Метрике не задвоится, а новая корзина не очистится
+  if (o.done) return;
+  o.done = true; try { localStorage.setItem('k2order', JSON.stringify(o)); if (!o.quick) localStorage.removeItem('k2promo'); } catch (e) {}
+  if (!o.quick && window.K2Cart) window.K2Cart.clear();
+  // Яндекс Метрика: электронная коммерция (в счётчике включить ecommerce: "dataLayer") и цель order_paid. Имя, телефон и почту не передаём.
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ ecommerce: { currencyCode: 'RUB', purchase: {
+    actionField: { id: o.n, revenue: o.totals.total, coupon: o.promo || undefined },
+    products: o.items.map(function (x) { return { id: x.id, name: x.name, category: x.kind, variant: (x.params || []).join(', '), price: x.price, quantity: x.qty }; })
+  } } });
+  if (window.K2_METRIKA && typeof window.ym === 'function') window.ym(window.K2_METRIKA, 'reachGoal', 'order_paid', { order_price: o.totals.total, currency: 'RUB' });
 });
